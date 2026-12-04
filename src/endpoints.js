@@ -10,7 +10,7 @@ const PRODUCTION = Object.freeze({
   }),
 });
 
-const PRODUCTION_DOMAIN = 'fd.xyz';
+const PRODUCTION_AUTHORITY_HOST = new URL(PRODUCTION.authority).hostname;
 const NON_PRODUCTION_DOMAIN = '1stdigital.tech';
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -29,7 +29,7 @@ function isUnder(hostname, domain) {
 function isProductionAuthority(authority) {
   const url = parseUrl(authority, 'Entra authority');
   const plainHttps = url.protocol === 'https:' && !url.username && !url.password && !url.port;
-  if (plainHttps && isUnder(url.hostname, PRODUCTION_DOMAIN)) return true;
+  if (plainHttps && url.hostname === PRODUCTION_AUTHORITY_HOST) return true;
   if (plainHttps && isUnder(url.hostname, NON_PRODUCTION_DOMAIN)) return false;
   throw new Error(
     `Refusing Entra authority ${url.origin}: it must be a Finance District sign-in host over HTTPS`,
@@ -68,7 +68,8 @@ function assertMcpUrlAllowed(mcpServerUrl, authority) {
 function resolveEndpoints(serviceName, env = process.env) {
   if (env.FDX_MCP_SERVER) {
     throw new Error(
-      'FDX_MCP_SERVER is no longer supported. Use FDX_WALLET_MCP_URL / FDX_PRISM_MCP_URL.',
+      'FDX_MCP_SERVER is no longer supported. Use FDX_WALLET_MCP_URL / FDX_PRISM_MCP_URL, ' +
+        'and FDX_AUTHORITY for a non-production environment.',
     );
   }
 

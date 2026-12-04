@@ -28,7 +28,7 @@ sign-in host. Tokens are tied to the host of the authority that issued them.
 
 | Authority host | Treated as | Allowed MCP URLs |
 |----------------|------------|------------------|
-| `fd.xyz` or any subdomain (default `auth.fd.xyz`) | Production | `https://mcp.fd.xyz`, `https://wallet-mcp.fd.xyz`, `https://prism-mcp.fd.xyz` |
+| `auth.fd.xyz` (default) | Production | `https://mcp.fd.xyz`, `https://wallet-mcp.fd.xyz`, `https://prism-mcp.fd.xyz` |
 | Any subdomain of `1stdigital.tech` | Non-production | Any HTTPS URL, or `http://localhost` / `http://127.0.0.1` / `http://[::1]` |
 | Anything else | Refused | — |
 

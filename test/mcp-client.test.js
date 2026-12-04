@@ -6,7 +6,7 @@ const { describe, it } = require('node:test');
 
 const { MCPClient } = require('../src/mcp-client');
 
-const NON_PROD_AUTHORITY = 'https://auth.dev.1stdigital.tech/tenant.onmicrosoft.com';
+const NON_PROD_AUTHORITY = 'https://auth.example.1stdigital.tech/tenant.onmicrosoft.com';
 const PROD_AUTHORITY = 'https://auth.fd.xyz/financedistrict.onmicrosoft.com';
 
 function mockAuthClient({ token = 'test-token', refreshFails = false } = {}) {
@@ -65,6 +65,15 @@ describe('MCPClient', () => {
       ]) {
         assert.throws(() => new MCPClient({ mcpServerUrl: url, authClient }), /Refusing/, url);
       }
+    });
+
+    it('should treat an auth client without an authority as production', () => {
+      const authClient = { ...mockAuthClient(), entraAuthority: undefined };
+      assert.throws(
+        () => new MCPClient({ mcpServerUrl: 'https://example.com', authClient }),
+        /production credentials/,
+      );
+      assert.doesNotThrow(() => new MCPClient({ mcpServerUrl: 'https://mcp.fd.xyz', authClient }));
     });
 
     it('should accept production MCP hosts for production credentials', () => {

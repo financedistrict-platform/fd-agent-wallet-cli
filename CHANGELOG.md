@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   token is only sent to `https://mcp.fd.xyz`, `https://wallet-mcp.fd.xyz` and
   `https://prism-mcp.fd.xyz`. Any other MCP URL is refused before a connection is opened.
 - **Only Finance District sign-in hosts are accepted.** `FDX_AUTHORITY` must be plain HTTPS on
-  a host under `fd.xyz` (always treated as production) or `1stdigital.tech` (non-production).
+  `auth.fd.xyz` (production) or a host under `1stdigital.tech` (non-production).
   Ports, trailing dots and other hosts are refused.
 - **Tokens and pending sign-ins are tied to their authority host**, in the OS credential store
   and in the plaintext fallback alike. Changing the authority never reuses production tokens.
@@ -27,7 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `FDX_MCP_SERVER`. Setting it is an error; use `FDX_WALLET_MCP_URL` / `FDX_PRISM_MCP_URL`.
 - The `dotenv` dependency, and `getServiceUrl` from the library exports (use `resolveEndpoints`).
-- A custom `authClient` passed to `MCPClient` must expose `entraAuthority`.
 
 ### Upgrade notes
 

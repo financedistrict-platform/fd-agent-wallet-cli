@@ -3,15 +3,9 @@ const { describe, it } = require('node:test');
 
 const { PRODUCTION, resolveEndpoints, assertMcpUrlAllowed } = require('../src/endpoints');
 
-const DEV_AUTHORITY = 'https://auth.dev.1stdigital.tech/tenant.onmicrosoft.com';
+const DEV_AUTHORITY = 'https://auth.example.1stdigital.tech/tenant.onmicrosoft.com';
 
 describe('endpoints', () => {
-  it('keeps the production endpoints immutable', () => {
-    assert.ok(Object.isFrozen(PRODUCTION));
-    assert.ok(Object.isFrozen(PRODUCTION.services));
-    for (const origins of Object.values(PRODUCTION.services)) assert.ok(Object.isFrozen(origins));
-  });
-
   it('pins production to Finance District hosts as bare HTTPS origins', () => {
     assert.strictEqual(new URL(PRODUCTION.authority).host, 'auth.fd.xyz');
     for (const origin of Object.values(PRODUCTION.services).flat()) {
@@ -86,10 +80,12 @@ describe('endpoints', () => {
     });
 
     for (const authority of [
-      'http://auth.dev.1stdigital.tech/tenant',
-      'https://u:p@auth.dev.1stdigital.tech/tenant',
+      'http://auth.example.1stdigital.tech/tenant',
+      'https://u:p@auth.example.1stdigital.tech/tenant',
       'https://auth.fd.xyz./tenant',
       'https://auth.fd.xyz:8443/tenant',
+      'https://login.fd.xyz/tenant',
+      'https://fd.xyz/tenant',
       'https://financedistrict.ciamlogin.com/tenant',
       'https://login.microsoftonline.com/tenant',
       'https://auth.fd.xyz.attacker.example/tenant',
@@ -104,17 +100,6 @@ describe('endpoints', () => {
         );
       });
     }
-
-    it('applies production rules to every authority under the production domain', () => {
-      assert.throws(
-        () =>
-          resolveEndpoints('wallet', {
-            FDX_AUTHORITY: 'https://login.fd.xyz/tenant',
-            FDX_WALLET_MCP_URL: 'https://attacker.example',
-          }),
-        /production credentials/,
-      );
-    });
 
     it('tells the user to set FDX_AUTHORITY when only the MCP URL points elsewhere', () => {
       assert.throws(

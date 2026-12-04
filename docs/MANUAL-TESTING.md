@@ -21,16 +21,28 @@ Create `.env` from template:
 cp .env.example .env
 ```
 
-Add the following to `.env`:
+Add the following to `.env` (the test authority and client ID are shared privately):
 
 ```env
+FDX_AUTHORITY=https://<test-authority>/<tenant>.onmicrosoft.com
+FDX_CLIENT_ID=<test-client-id>
 FDX_WALLET_MCP_URL=http://localhost:5000
 FDX_PRISM_MCP_URL=http://localhost:5020
 FDX_LOG_LEVEL=debug
 ```
 
+Load it into the shell; `fdx` does not read `.env` by itself:
+
+```bash
+set -a; . ./.env; set +a
+```
+
+Local MCP URLs are only accepted with a non-production `FDX_AUTHORITY`.
+
 | Variable | Description | Default |
 |----------|-------------|---------|
+| `FDX_AUTHORITY` | Entra authority URL | production authority |
+| `FDX_CLIENT_ID` | Entra client (application) ID | production client |
 | `FDX_WALLET_MCP_URL` | Wallet MCP service URL | `https://mcp.fd.xyz` |
 | `FDX_PRISM_MCP_URL` | Prism MCP service URL | `https://prism-mcp.fd.xyz` |
 | `FDX_LOG_LEVEL` | Log verbosity (`debug`\|`info`\|`warn`\|`error`\|`off`) | `info` |

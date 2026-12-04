@@ -161,12 +161,13 @@ await prism.close();
 | `FDX_SCOPES` | Entra scopes | production default |
 | `FDX_WALLET_MCP_URL` | Wallet MCP service URL | `https://mcp.fd.xyz` |
 | `FDX_PRISM_MCP_URL` | Prism MCP service URL | `https://prism-mcp.fd.xyz` |
-| `FDX_MCP_SERVER` | Global fallback (all services) | — |
 | `FDX_STORE_PATH` | Token store path | `~/.fdx/auth.json` |
 | `FDX_LOG_PATH` | Log file path | `~/.fdx/fdx.log` |
 | `FDX_LOG_LEVEL` | Log verbosity (`debug`\|`info`\|`warn`\|`error`\|`off`) | `info` |
 
-See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for per-environment setup (staging, local dev, `.env` files).
+Production tokens are only sent to the Finance District production hosts. Endpoints come from
+environment variables only; `fdx` does not read `.env` and does not persist endpoints. See
+[docs/CONFIGURATION.md](docs/CONFIGURATION.md) for non-production and local setups.
 
 ## Documentation
 

@@ -1,16 +1,12 @@
 #!/usr/bin/env node
 
-const path = require('node:path');
-
 const { Command } = require('commander');
-const dotenv = require('dotenv');
 const pc = require('picocolors');
 
 const pkg = require('../package.json');
 const { loadConfigIntoEnv } = require('../src/config');
 const { SERVICES } = require('../src/mcp-registry');
 
-dotenv.config({ path: path.resolve(process.cwd(), '.env'), quiet: true });
 loadConfigIntoEnv();
 
 const program = new Command();
@@ -25,15 +21,17 @@ program
     [
       '',
       `${pc.dim('Environment (optional overrides):')}`,
-      `  FDX_AUTHORITY               Entra authority URL`,
+      `  FDX_AUTHORITY               Entra authority URL (default: production)`,
       `  FDX_CLIENT_ID               Entra client (application) ID`,
       `  FDX_SCOPES                  Entra scopes`,
-      `  FDX_WALLET_MCP_URL          Wallet MCP service URL (default: https://mcp.fd.xyz)`,
-      `  FDX_PRISM_MCP_URL           Prism MCP service URL (default: https://prism-mcp.fd.xyz)`,
-      `  FDX_MCP_SERVER              Global MCP URL fallback (overrides all if per-service not set)`,
+      `  FDX_WALLET_MCP_URL          Wallet MCP URL (default: https://mcp.fd.xyz)`,
+      `  FDX_PRISM_MCP_URL           Prism MCP URL (default: https://prism-mcp.fd.xyz)`,
       `  FDX_STORE_PATH              Token store path (default: ~/.fdx/auth.json)`,
       `  FDX_LOG_PATH                Log file path (default: ~/.fdx/fdx.log)`,
       `  FDX_LOG_LEVEL               Log verbosity: debug|info|warn|error|off (default: info)`,
+      '',
+      `${pc.dim('Production credentials are only sent to Finance District production hosts.')}`,
+      `${pc.dim('A non-production FDX_AUTHORITY keeps its own sign-in and tokens.')}`,
     ].join('\n'),
   );
 
@@ -81,21 +79,22 @@ program
   .command('config')
   .description('Show or manage persistent configuration (~/.fdx/config.json)')
   .argument('[action]', 'set | get | unset (omit to show all)')
-  .argument('[key]', 'config key (e.g. authority, wallet_mcp_url)')
+  .argument('[key]', 'config key: log_level')
   .argument('[value]', 'value to set')
   .addHelpText(
     'after',
     [
       '',
       `${pc.dim('Available keys:')}`,
-      `  authority, client_id, scopes, wallet_mcp_url, prism_mcp_url,`,
-      `  store_path, log_path, log_level`,
+      `  log_level`,
+      '',
+      `${pc.dim('Endpoints are not persisted; set them with environment variables.')}`,
       '',
       `${pc.dim('Examples:')}`,
-      `  fdx config                                     Show resolved config`,
-      `  fdx config set authority https://auth.test...  Persist a value`,
-      `  fdx config get authority                       Read a persisted value`,
-      `  fdx config unset authority                     Remove a persisted value`,
+      `  fdx config                        Show resolved config`,
+      `  fdx config set log_level debug    Persist a value`,
+      `  fdx config get log_level          Read a persisted value`,
+      `  fdx config unset log_level        Remove a persisted value`,
     ].join('\n'),
   )
   .action((action, key, value) => {

@@ -5,6 +5,7 @@ const {
 
 const pkg = require('../package.json');
 
+const { assertMcpUrlAllowed } = require('./endpoints');
 const { readStore, writeStore } = require('./storage');
 const logger = require('./utils/logger');
 
@@ -17,6 +18,7 @@ class MCPClient {
   constructor({ mcpServerUrl, authClient, toolsCachePath }) {
     if (!mcpServerUrl) throw new Error('mcpServerUrl is required');
     if (!authClient) throw new Error('authClient is required');
+    assertMcpUrlAllowed(mcpServerUrl, authClient.entraAuthority);
 
     this.mcpServerUrl = mcpServerUrl.replace(/\/$/, '');
     this.authClient = authClient;

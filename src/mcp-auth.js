@@ -1,6 +1,7 @@
 const axios = require('axios');
 
 const defaultCredentialStore = require('./credential-store');
+const { PRODUCTION, assertAuthorityAllowed, assertMcpUrlAllowed } = require('./endpoints');
 const { readStore, writeStore } = require('./storage');
 const logger = require('./utils/logger');
 
@@ -16,33 +17,23 @@ class AuthClient {
     if (!mcpServerUrl) throw new Error('mcpServerUrl is required');
     if (!storePath) throw new Error('storePath is required');
 
-    const parsed = new URL(mcpServerUrl);
-    if (
-      parsed.protocol !== 'https:' &&
-      parsed.hostname !== 'localhost' &&
-      parsed.hostname !== '127.0.0.1'
-    ) {
-      throw new Error('mcpServerUrl must use HTTPS (HTTP is only allowed for localhost)');
-    }
+    const cfg = entraConfig || {};
+    this.entraAuthority = (cfg.authority || PRODUCTION.authority).replace(/\/$/, '');
+    assertAuthorityAllowed(this.entraAuthority);
+    assertMcpUrlAllowed(mcpServerUrl, this.entraAuthority);
 
     this.mcpServerUrl = mcpServerUrl.replace(/\/$/, '');
     this.storePath = storePath;
     this.httpClient = httpClient || axios.create();
     this._credentialStore = credentialStore || defaultCredentialStore;
 
-    // Entra Native Auth configuration
-    const cfg = entraConfig || {};
-    this.entraAuthority = cfg.authority;
     this.clientId = cfg.clientId;
     this.scopes = cfg.scopes || 'openid offline_access';
     this.challengeType = 'oob redirect';
   }
 
   get #entraBaseUrl() {
-    if (!this.entraAuthority) {
-      throw new Error('Entra authority not configured.');
-    }
-    return this.entraAuthority.replace(/\/$/, '');
+    return this.entraAuthority;
   }
 
   /**
@@ -333,12 +324,8 @@ class AuthClient {
     logger.info('mcp-auth: logged out', { server: this.mcpServerUrl });
   }
 
-  // Use Entra authority as credential key so all services share the same token
   #credentialAccount() {
-    if (this.entraAuthority) {
-      return new URL(this.entraAuthority).host;
-    }
-    return new URL(this.mcpServerUrl).host;
+    return new URL(this.entraAuthority).host;
   }
 
   async #getTokens() {
@@ -361,7 +348,7 @@ class AuthClient {
       );
     }
 
-    return tokens;
+    return tokens.account === this.#credentialAccount() ? tokens : null;
   }
 
   async #persistTokens(tokenResponse) {
@@ -394,6 +381,7 @@ class AuthClient {
     if (stored) {
       store.tokens.credentialStore = true;
     } else {
+      store.tokens.account = this.#credentialAccount();
       store.tokens.accessToken = accessToken;
       store.tokens.refreshToken = refreshToken;
       process.emitWarning(

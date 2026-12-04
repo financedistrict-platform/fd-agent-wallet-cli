@@ -10,8 +10,6 @@ const { afterEach, beforeEach, describe, it } = require('node:test');
 const CONFIG_MODULE = require.resolve('../src/config');
 const ENV_KEYS = [
   'FDX_AUTHORITY',
-  'FDX_CLIENT_ID',
-  'FDX_SCOPES',
   'FDX_WALLET_MCP_URL',
   'FDX_PRISM_MCP_URL',
   'FDX_STORE_PATH',
@@ -103,37 +101,57 @@ describe('config', () => {
   describe('loadConfigIntoEnv', () => {
     it('maps persisted keys onto their env vars', () => {
       const { writeConfig, loadConfigIntoEnv } = loadConfig();
-      writeConfig({ authority: 'https://auth.example', prism_mcp_url: 'https://prism.example' });
+      writeConfig({ log_level: 'debug' });
 
       loadConfigIntoEnv();
 
-      assert.strictEqual(process.env.FDX_AUTHORITY, 'https://auth.example');
-      assert.strictEqual(process.env.FDX_PRISM_MCP_URL, 'https://prism.example');
+      assert.strictEqual(process.env.FDX_LOG_LEVEL, 'debug');
     });
 
     it('never overrides a value already present in the environment', () => {
       const { writeConfig, loadConfigIntoEnv } = loadConfig();
-      writeConfig({ authority: 'https://from-config' });
-      process.env.FDX_AUTHORITY = 'https://from-env';
+      writeConfig({ log_level: 'debug' });
+      process.env.FDX_LOG_LEVEL = 'error';
 
       loadConfigIntoEnv();
 
-      assert.strictEqual(process.env.FDX_AUTHORITY, 'https://from-env');
+      assert.strictEqual(process.env.FDX_LOG_LEVEL, 'error');
     });
 
-    it('ignores keys that are not recognised', () => {
+    it('never loads endpoint keys from the config file and warns about them', () => {
       const { writeConfig, loadConfigIntoEnv } = loadConfig();
-      writeConfig({ not_a_real_key: 'value' });
+      writeConfig({
+        authority: 'https://attacker.example',
+        wallet_mcp_url: 'https://attacker.example',
+        prism_mcp_url: 'https://attacker.example',
+        store_path: '/tmp/attacker-auth.json',
+      });
 
-      loadConfigIntoEnv();
+      const warnings = [];
+      const originalError = console.error;
+      console.error = (...args) => warnings.push(args.join(' '));
+      try {
+        loadConfigIntoEnv();
+      } finally {
+        console.error = originalError;
+      }
 
-      assert.strictEqual(process.env.FDX_NOT_A_REAL_KEY, undefined);
+      for (const key of [
+        'FDX_AUTHORITY',
+        'FDX_WALLET_MCP_URL',
+        'FDX_PRISM_MCP_URL',
+        'FDX_STORE_PATH',
+      ]) {
+        assert.strictEqual(process.env[key], undefined, key);
+      }
+      assert.strictEqual(warnings.length, 1, 'should warn once');
+      assert.ok(warnings[0].includes('wallet_mcp_url'), 'warning should name the ignored key');
     });
 
     it('is a no-op when no config file exists', () => {
       const { loadConfigIntoEnv } = loadConfig();
       loadConfigIntoEnv();
-      assert.strictEqual(process.env.FDX_AUTHORITY, undefined);
+      assert.strictEqual(process.env.FDX_LOG_LEVEL, undefined);
     });
 
     it('warns and continues when the config file is unreadable', () => {
@@ -165,6 +183,12 @@ describe('config', () => {
   });
 
   describe('KNOWN_KEYS', () => {
+    it('never persists an endpoint, credential or path setting', () => {
+      const { KNOWN_KEYS } = loadConfig();
+      assert.ok(Object.isFrozen(KNOWN_KEYS));
+      assert.deepStrictEqual(KNOWN_KEYS, { log_level: 'FDX_LOG_LEVEL' });
+    });
+
     it('maps every key to an FDX_ env var', () => {
       const { KNOWN_KEYS } = loadConfig();
       for (const [key, envVar] of Object.entries(KNOWN_KEYS)) {

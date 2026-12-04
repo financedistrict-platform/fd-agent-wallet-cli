@@ -6,7 +6,7 @@ const { FdxClient } = require('../src/fdx-client');
 function createClient() {
   const calls = [];
   const client = new FdxClient({
-    mcpServerUrl: 'https://mcp.example.com',
+    mcpServerUrl: 'https://mcp.fd.xyz',
     storePath: '/tmp/fdx-test.json',
   });
 
@@ -69,7 +69,7 @@ describe('FdxClient', () => {
   describe('proxy getters', () => {
     it('authStorePath should delegate to authClient', () => {
       const client = new FdxClient({
-        mcpServerUrl: 'https://mcp.example.com',
+        mcpServerUrl: 'https://mcp.fd.xyz',
         storePath: '/tmp/fdx-test.json',
       });
       assert.strictEqual(client.authStorePath, '/tmp/fdx-test.json');
@@ -77,10 +77,10 @@ describe('FdxClient', () => {
 
     it('mcpServerUrl should delegate to authClient', () => {
       const client = new FdxClient({
-        mcpServerUrl: 'https://mcp.example.com',
+        mcpServerUrl: 'https://mcp.fd.xyz',
         storePath: '/tmp/fdx-test.json',
       });
-      assert.strictEqual(client.mcpServerUrl, 'https://mcp.example.com');
+      assert.strictEqual(client.mcpServerUrl, 'https://mcp.fd.xyz');
     });
   });
 });

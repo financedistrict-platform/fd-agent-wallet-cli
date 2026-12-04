@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.2] - 2026-12-04
+
+### Security
+
+- **Production tokens only go to production hosts.** With the production authority, the
+  access token is only sent to `https://mcp.fd.xyz`, `https://wallet-mcp.fd.xyz` and
+  `https://prism-mcp.fd.xyz`. Any other MCP URL is refused before a connection is opened.
+- **Tokens are tied to their authority.** A non-production `FDX_AUTHORITY` signs in and stores
+  tokens separately, in the OS credential store and in the plaintext fallback alike, so
+  changing the authority never reuses or refreshes production tokens elsewhere.
+- **`.env` is no longer loaded** from the working directory.
+- **`fdx config` no longer persists endpoints.** Only `log_level` can be set. Old keys such as
+  `authority` or `wallet_mcp_url` in `~/.fdx/config.json` are ignored with a warning.
+
+### Removed
+
+- `FDX_MCP_SERVER`. Setting it is an error; use `FDX_WALLET_MCP_URL` / `FDX_PRISM_MCP_URL`.
+- The `dotenv` dependency, and `getServiceUrl` from the library exports (use `resolveEndpoints`).
+
+### Upgrade notes
+
+- Tokens stored in plaintext (no OS credential store) by older versions are not reused. Run
+  `fdx login` once after upgrading.
+- Non-production setups must set `FDX_AUTHORITY` (and `FDX_CLIENT_ID`) next to the MCP URLs.
+
 ## [0.5.1] - 2026-10-05
 
 ### Changed

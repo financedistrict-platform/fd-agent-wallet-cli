@@ -61,45 +61,43 @@ All commands should return data. Run `fdx wallet` or `fdx prism` without argumen
 
 ## 5. Environment Variables
 
-| Variable           | Description        | Default                                |
-| ------------------ | ------------------ | -------------------------------------- |
-| `FDX_MCP_SERVER`   | MCP service URL (deprecated) | `https://mcp.fd.xyz`          |
-| `FDX_STORE_PATH`   | Token store path   | `~/.fdx/auth.json`                     |
-| `FDX_LOG_PATH`     | Log file path      | `~/.fdx/fdx.log`                       |
-| `FDX_LOG_LEVEL`    | Log verbosity (`debug`\|`info`\|`warn`\|`error`\|`off`) | `info` |
-
-Entra authentication configuration (authority, client ID, scopes) is baked into the package at build time and cannot be overridden at runtime.
-
-You can set these inline before a command, as persistent shell exports, or via a `.env` file in the working directory (see `.env.example`). The `.env` file is gitignored so values never end up in the repository.
+See [CONFIGURATION.md](CONFIGURATION.md) for the full list. Endpoints come from the process
+environment only: the CLI does not load a `.env` file and does not persist endpoints in
+`~/.fdx/config.json`.
 
 ## 6. Testing against a non-production environment
 
-The CLI defaults to the production services. To point it at a different environment, override `FDX_WALLET_MCP_URL` / `FDX_PRISM_MCP_URL` (or the deprecated `FDX_MCP_SERVER` fallback) — the test service addresses are shared privately with the test team and must never be committed to the repository.
+The CLI defaults to production. Production tokens are only ever sent to the production MCP
+hosts, so a non-production environment needs its own authority as well as its own MCP URLs.
+The test values are shared privately with the test team and must never be committed.
 
 **Option A — inline (one command):**
 
 ```bash
-FDX_MCP_SERVER=https://... fdx login --email you@example.com
-FDX_MCP_SERVER=https://... fdx wallet getMyInfo
+FDX_AUTHORITY=https://... FDX_CLIENT_ID=... FDX_WALLET_MCP_URL=https://... fdx wallet getMyInfo
 ```
 
 **Option B — shell export (current session):**
 
 ```bash
-export FDX_MCP_SERVER=https://...
+export FDX_AUTHORITY=https://...
+export FDX_CLIENT_ID=...
+export FDX_WALLET_MCP_URL=https://...
+export FDX_PRISM_MCP_URL=https://...
 fdx login --email you@example.com
 fdx wallet getMyInfo
 ```
 
-**Option C — `.env` file (persistent, local only):**
+**Option C — env file you source yourself:**
 
 ```bash
 cp .env.example .env
-# edit .env and uncomment FDX_MCP_SERVER=https://...
+# edit .env, then load it into the current shell
+set -a; . ./.env; set +a
 fdx login --email you@example.com
 ```
 
-The `.env` file is loaded automatically when the `fdx` binary starts. It is gitignored — do not commit it.
+The CLI never reads `.env` on its own. Keep the file out of git.
 
 ---
 

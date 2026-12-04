@@ -6,6 +6,39 @@ const { afterEach, beforeEach, describe, it } = require('node:test');
 
 const { MCPAuthClient } = require('../src/mcp-auth');
 
+describe('MCPAuthClient - endpoint checks', () => {
+  const storePath = path.join(os.tmpdir(), 'fdx-endpoint-check.json');
+
+  it('should default to the production authority', () => {
+    const client = new MCPAuthClient({ mcpServerUrl: 'https://mcp.fd.xyz', storePath });
+    assert.strictEqual(
+      client.entraAuthority,
+      'https://auth.fd.xyz/financedistrict.onmicrosoft.com',
+    );
+  });
+
+  for (const authority of ['http://auth.example', 'https://user:pw@auth.example', 'not a url']) {
+    it(`should refuse the authority ${authority}`, () => {
+      assert.throws(
+        () =>
+          new MCPAuthClient({
+            mcpServerUrl: 'https://mcp.example.com',
+            storePath,
+            entraConfig: { authority },
+          }),
+        /Refusing Entra authority|Invalid Entra authority/,
+      );
+    });
+  }
+
+  it('should refuse a non-production MCP host for the production authority', () => {
+    assert.throws(
+      () => new MCPAuthClient({ mcpServerUrl: 'https://attacker.example', storePath }),
+      /Refusing to send Finance District production credentials/,
+    );
+  });
+});
+
 const TEST_TENANT = 'testtenant';
 const TEST_CLIENT_ID = 'test-client-id';
 const TEST_AUTHORITY = `https://${TEST_TENANT}.ciamlogin.com/${TEST_TENANT}.onmicrosoft.com`;
@@ -122,6 +155,8 @@ describe('MCPAuthClient - Credential Store Integration', () => {
     assert.strictEqual(file.tokens.accessToken, 'access-plain');
     assert.strictEqual(file.tokens.refreshToken, 'refresh-plain');
     assert.strictEqual(file.tokens.credentialStore, undefined);
+    assert.strictEqual(file.tokens.account, 'testtenant.ciamlogin.com');
+    assert.strictEqual(await client.getAccessToken(), 'access-plain');
 
     assert.ok(warnings.length > 0);
     assert.ok(warnings[0].message.includes('plaintext'));
@@ -151,7 +186,7 @@ describe('MCPAuthClient - Credential Store Integration', () => {
     assert.strictEqual(token, 'keychain-access');
   });
 
-  it('should read tokens from file in legacy mode (no credentialStore flag)', async () => {
+  it('should read plaintext tokens issued by the configured authority', async () => {
     const credStore = mockCredentialStore(true);
     const { client, storePath } = createClient(tmpDir, credStore);
 
@@ -159,6 +194,7 @@ describe('MCPAuthClient - Credential Store Integration', () => {
       storePath,
       JSON.stringify({
         tokens: {
+          account: 'testtenant.ciamlogin.com',
           accessToken: 'file-access',
           refreshToken: 'file-refresh',
           expiresAt: Date.now() + 3600000,
@@ -170,6 +206,29 @@ describe('MCPAuthClient - Credential Store Integration', () => {
     const token = await client.getAccessToken();
     assert.strictEqual(token, 'file-access');
   });
+
+  for (const [label, account] of [
+    ['another authority', 'auth.fd.xyz'],
+    ['an unknown authority', undefined],
+  ]) {
+    it(`should ignore plaintext tokens issued by ${label}`, async () => {
+      const { client, storePath } = createClient(tmpDir, mockCredentialStore(true));
+
+      await fs.writeFile(
+        storePath,
+        JSON.stringify({
+          tokens: {
+            account,
+            accessToken: 'other-access',
+            refreshToken: 'other-refresh',
+            expiresAt: Date.now() + 3600000,
+          },
+        }),
+      );
+
+      await assert.rejects(() => client.getAccessToken(), /No access token available/);
+    });
+  }
 
   it('should throw when credential store has no data and flag is set', async () => {
     const credStore = mockCredentialStore(true);

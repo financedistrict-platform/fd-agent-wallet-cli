@@ -6,9 +6,13 @@ const { describe, it } = require('node:test');
 
 const { MCPClient } = require('../src/mcp-client');
 
+const NON_PROD_AUTHORITY = 'https://auth.dev.example/tenant.onmicrosoft.com';
+const PROD_AUTHORITY = 'https://auth.fd.xyz/financedistrict.onmicrosoft.com';
+
 function mockAuthClient({ token = 'test-token', refreshFails = false } = {}) {
   let refreshCalled = false;
   return {
+    entraAuthority: NON_PROD_AUTHORITY,
     getAccessToken: async () => token,
     refreshToken: async () => {
       refreshCalled = true;
@@ -45,6 +49,39 @@ describe('MCPClient', () => {
       assert.throws(
         () => new MCPClient({ mcpServerUrl: 'https://example.com' }),
         /authClient is required/,
+      );
+    });
+
+    it('should refuse to pair production credentials with a non-production MCP host', () => {
+      const authClient = { ...mockAuthClient(), entraAuthority: PROD_AUTHORITY };
+      for (const url of [
+        'https://example.com',
+        'https://mcp.fd.xyz.attacker.example',
+        'https://evil.mcp.fd.xyz',
+        'https://user@mcp.fd.xyz',
+        'http://mcp.fd.xyz',
+        'https://mcp.fd.xyz:8443',
+        'http://localhost:5000',
+      ]) {
+        assert.throws(() => new MCPClient({ mcpServerUrl: url, authClient }), /Refusing/, url);
+      }
+    });
+
+    it('should accept production MCP hosts for production credentials', () => {
+      const authClient = { ...mockAuthClient(), entraAuthority: PROD_AUTHORITY };
+      for (const url of [
+        'https://mcp.fd.xyz',
+        'https://wallet-mcp.fd.xyz/mcp',
+        'https://prism-mcp.fd.xyz',
+      ]) {
+        assert.doesNotThrow(() => new MCPClient({ mcpServerUrl: url, authClient }), url);
+      }
+    });
+
+    it('should refuse plain HTTP to a remote host for any credentials', () => {
+      assert.throws(
+        () => new MCPClient({ mcpServerUrl: 'http://example.com', authClient: mockAuthClient() }),
+        /Refusing/,
       );
     });
 
@@ -215,6 +252,7 @@ describe('MCPClient', () => {
       const client = new MCPClient({
         mcpServerUrl: 'https://example.com',
         authClient: {
+          entraAuthority: NON_PROD_AUTHORITY,
           getAccessToken: async () => {
             const err = new Error('Session expired \u2014 run "fdx login" to re-authenticate');
             err.code = 'SESSION_EXPIRED';
@@ -240,6 +278,7 @@ describe('MCPClient', () => {
       const client = new MCPClient({
         mcpServerUrl: 'https://example.com',
         authClient: {
+          entraAuthority: NON_PROD_AUTHORITY,
           getAccessToken: async () => 'test-token',
           refreshToken: async () => {
             const err = new Error('Session expired \u2014 run "fdx login" to re-authenticate');
@@ -264,6 +303,7 @@ describe('MCPClient', () => {
       const client = new MCPClient({
         mcpServerUrl: 'https://example.com',
         authClient: {
+          entraAuthority: NON_PROD_AUTHORITY,
           getAccessToken: async () => {
             const err = new Error('Session expired \u2014 run "fdx login" to re-authenticate');
             err.code = 'SESSION_EXPIRED';
@@ -284,6 +324,7 @@ describe('MCPClient', () => {
       const client = new MCPClient({
         mcpServerUrl: 'https://example.com',
         authClient: {
+          entraAuthority: NON_PROD_AUTHORITY,
           getAccessToken: async () => {
             throw new Error('No access token available');
           },
@@ -302,6 +343,7 @@ describe('MCPClient', () => {
       const client = new MCPClient({
         mcpServerUrl: 'https://example.com',
         authClient: {
+          entraAuthority: NON_PROD_AUTHORITY,
           getAccessToken: async () => {
             throw new Error('OS credential store is unavailable');
           },
@@ -424,6 +466,7 @@ describe('MCPClient', () => {
       const client = new MCPClient({
         mcpServerUrl: 'https://example.com',
         authClient: {
+          entraAuthority: NON_PROD_AUTHORITY,
           getAccessToken: async () => {
             const err = new Error('Session expired \u2014 run "fdx login" to re-authenticate');
             err.code = 'SESSION_EXPIRED';
@@ -479,6 +522,7 @@ describe('MCPClient', () => {
       let currentToken = 'token-v1';
       let connectCount = 0;
       const auth = {
+        entraAuthority: NON_PROD_AUTHORITY,
         getAccessToken: async () => currentToken,
         refreshToken: async () => {},
       };
@@ -519,6 +563,7 @@ describe('MCPClient', () => {
       let currentToken = 'token-v1';
       let connectCount = 0;
       const auth = {
+        entraAuthority: NON_PROD_AUTHORITY,
         getAccessToken: async () => currentToken,
         refreshToken: async () => {},
       };
@@ -555,6 +600,7 @@ describe('MCPClient', () => {
       let failGetToken = false;
       let callCount = 0;
       const auth = {
+        entraAuthority: NON_PROD_AUTHORITY,
         getAccessToken: async () => {
           if (failGetToken) throw new Error('credential store locked');
           return 'token-v1';

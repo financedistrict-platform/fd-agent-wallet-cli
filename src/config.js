@@ -6,16 +6,9 @@ const path = require('path');
 
 const CONFIG_PATH = path.join(os.homedir(), '.fdx', 'config.json');
 
-const KNOWN_KEYS = {
-  authority: 'FDX_AUTHORITY',
-  client_id: 'FDX_CLIENT_ID',
-  scopes: 'FDX_SCOPES',
-  wallet_mcp_url: 'FDX_WALLET_MCP_URL',
-  prism_mcp_url: 'FDX_PRISM_MCP_URL',
-  store_path: 'FDX_STORE_PATH',
-  log_path: 'FDX_LOG_PATH',
+const KNOWN_KEYS = Object.freeze({
   log_level: 'FDX_LOG_LEVEL',
-};
+});
 
 function readConfig() {
   try {
@@ -40,6 +33,14 @@ function loadConfigIntoEnv() {
   } catch (err) {
     console.error(`Warning: ignoring unreadable ${CONFIG_PATH} (${err.message})`);
     return;
+  }
+
+  const ignored = Object.keys(cfg).filter((key) => !Object.hasOwn(KNOWN_KEYS, key));
+  if (ignored.length) {
+    console.error(
+      `Warning: ignoring unsupported keys in ${CONFIG_PATH}: ${ignored.join(', ')}. ` +
+        `Remove them with "fdx config unset <key>".`,
+    );
   }
 
   for (const [key, envVar] of Object.entries(KNOWN_KEYS)) {

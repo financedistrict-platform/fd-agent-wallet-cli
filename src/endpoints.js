@@ -10,9 +10,9 @@ const PRODUCTION = Object.freeze({
   }),
 });
 
-const PRODUCTION_AUTHORITY_HOST = new URL(PRODUCTION.authority).host;
+const PRODUCTION_DOMAIN = 'fd.xyz';
+const NON_PRODUCTION_DOMAIN = '1stdigital.tech';
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
-const REMOVED_ENV_VARS = ['FDX_MCP_SERVER'];
 
 function parseUrl(value, label) {
   try {
@@ -22,29 +22,38 @@ function parseUrl(value, label) {
   }
 }
 
-function assertAuthorityAllowed(authority) {
-  const url = parseUrl(authority, 'Entra authority');
-  if (url.protocol !== 'https:' || url.username || url.password) {
-    throw new Error(`Refusing Entra authority ${url.origin}: it must be a plain HTTPS URL`);
-  }
+function isUnder(hostname, domain) {
+  return hostname === domain || hostname.endsWith(`.${domain}`);
 }
 
 function isProductionAuthority(authority) {
-  return parseUrl(authority, 'Entra authority').host === PRODUCTION_AUTHORITY_HOST;
+  const url = parseUrl(authority, 'Entra authority');
+  const plainHttps = url.protocol === 'https:' && !url.username && !url.password && !url.port;
+  if (plainHttps && isUnder(url.hostname, PRODUCTION_DOMAIN)) return true;
+  if (plainHttps && isUnder(url.hostname, NON_PRODUCTION_DOMAIN)) return false;
+  throw new Error(
+    `Refusing Entra authority ${url.origin}: it must be a Finance District sign-in host over HTTPS`,
+  );
+}
+
+function assertAuthorityAllowed(authority) {
+  isProductionAuthority(authority);
 }
 
 function assertMcpUrlAllowed(mcpServerUrl, authority) {
+  const production = isProductionAuthority(authority);
   const url = parseUrl(mcpServerUrl, 'MCP URL');
   if (url.username || url.password) {
     throw new Error(`Refusing MCP URL ${url.origin}: credentials in the URL are not allowed`);
   }
 
-  if (isProductionAuthority(authority)) {
+  if (production) {
     const allowed = Object.values(PRODUCTION.services).flat();
     if (!allowed.includes(url.origin)) {
       throw new Error(
         `Refusing to send Finance District production credentials to ${url.origin}. ` +
-          `Allowed: ${allowed.join(', ')}`,
+          `Allowed: ${allowed.join(', ')}. ` +
+          `To use a non-production environment, set FDX_AUTHORITY as well.`,
       );
     }
     return;
@@ -57,10 +66,9 @@ function assertMcpUrlAllowed(mcpServerUrl, authority) {
 }
 
 function resolveEndpoints(serviceName, env = process.env) {
-  const removed = REMOVED_ENV_VARS.filter((key) => env[key]);
-  if (removed.length) {
+  if (env.FDX_MCP_SERVER) {
     throw new Error(
-      `${removed.join(', ')} is no longer supported. Use FDX_WALLET_MCP_URL / FDX_PRISM_MCP_URL.`,
+      'FDX_MCP_SERVER is no longer supported. Use FDX_WALLET_MCP_URL / FDX_PRISM_MCP_URL.',
     );
   }
 
@@ -69,8 +77,6 @@ function resolveEndpoints(serviceName, env = process.env) {
   }
 
   const authority = (env.FDX_AUTHORITY || PRODUCTION.authority).replace(/\/$/, '');
-  assertAuthorityAllowed(authority);
-
   const mcpServerUrl =
     env[`FDX_${serviceName.toUpperCase()}_MCP_URL`] || PRODUCTION.services[serviceName][0];
   assertMcpUrlAllowed(mcpServerUrl, authority);

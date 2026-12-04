@@ -23,17 +23,20 @@ redirect where tokens go.
 
 ## Where Tokens May Go
 
-Tokens are tied to the host of the Entra authority that issued them.
+`FDX_AUTHORITY` must be a plain HTTPS URL (no port, no credentials) on a Finance District
+sign-in host. Tokens are tied to the host of the authority that issued them.
 
-| Authority | Allowed MCP URLs |
-|-----------|------------------|
-| Production (`auth.fd.xyz`, the default) | `https://mcp.fd.xyz`, `https://wallet-mcp.fd.xyz`, `https://prism-mcp.fd.xyz` |
-| Any other HTTPS authority | Any HTTPS URL, or `http://localhost` / `http://127.0.0.1` |
+| Authority host | Treated as | Allowed MCP URLs |
+|----------------|------------|------------------|
+| `fd.xyz` or any subdomain (default `auth.fd.xyz`) | Production | `https://mcp.fd.xyz`, `https://wallet-mcp.fd.xyz`, `https://prism-mcp.fd.xyz` |
+| Any subdomain of `1stdigital.tech` | Non-production | Any HTTPS URL, or `http://localhost` / `http://127.0.0.1` / `http://[::1]` |
+| Anything else | Refused | — |
 
-- A production token is never sent to a host outside that list, whatever the variables say.
-- A non-production authority has its own sign-in and its own stored tokens. Production tokens
-  are not reused for it, so `fdx login` is needed once per authority.
-- URLs with a username or password are refused.
+- A production token is only sent to the production MCP hosts above.
+- A non-production authority has its own sign-in, its own pending verification and its own
+  stored tokens. Production tokens are never reused for it.
+- Sign-in requests ignore `HTTP(S)_PROXY` and do not follow redirects.
+- MCP URLs with a username or password are refused.
 
 ## Persistent Config File
 

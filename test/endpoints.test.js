@@ -3,7 +3,7 @@ const { describe, it } = require('node:test');
 
 const { PRODUCTION, resolveEndpoints, assertMcpUrlAllowed } = require('../src/endpoints');
 
-const DEV_AUTHORITY = 'https://auth.dev.example/tenant.onmicrosoft.com';
+const DEV_AUTHORITY = 'https://auth.dev.1stdigital.tech/tenant.onmicrosoft.com';
 
 describe('endpoints', () => {
   it('keeps the production endpoints immutable', () => {
@@ -85,7 +85,18 @@ describe('endpoints', () => {
       }
     });
 
-    for (const authority of ['http://auth.dev.example', 'https://u:p@auth.dev.example', 'nope']) {
+    for (const authority of [
+      'http://auth.dev.1stdigital.tech/tenant',
+      'https://u:p@auth.dev.1stdigital.tech/tenant',
+      'https://auth.fd.xyz./tenant',
+      'https://auth.fd.xyz:8443/tenant',
+      'https://financedistrict.ciamlogin.com/tenant',
+      'https://login.microsoftonline.com/tenant',
+      'https://auth.fd.xyz.attacker.example/tenant',
+      'https://1stdigital.tech.attacker.example/tenant',
+      'https://attacker.example/tenant',
+      'nope',
+    ]) {
       it(`refuses the authority ${authority}`, () => {
         assert.throws(
           () => resolveEndpoints('wallet', { FDX_AUTHORITY: authority }),
@@ -93,6 +104,40 @@ describe('endpoints', () => {
         );
       });
     }
+
+    it('applies production rules to every authority under the production domain', () => {
+      assert.throws(
+        () =>
+          resolveEndpoints('wallet', {
+            FDX_AUTHORITY: 'https://login.fd.xyz/tenant',
+            FDX_WALLET_MCP_URL: 'https://attacker.example',
+          }),
+        /production credentials/,
+      );
+    });
+
+    it('tells the user to set FDX_AUTHORITY when only the MCP URL points elsewhere', () => {
+      assert.throws(
+        () => resolveEndpoints('wallet', { FDX_WALLET_MCP_URL: 'http://localhost:5000' }),
+        /set FDX_AUTHORITY as well/,
+      );
+    });
+  });
+
+  describe('assertMcpUrlAllowed URL normalisation', () => {
+    it('accepts uppercase hosts and the default port for production', () => {
+      assert.doesNotThrow(() =>
+        assertMcpUrlAllowed('HTTPS://MCP.FD.XYZ:443/mcp', PRODUCTION.authority),
+      );
+    });
+
+    it('refuses a trailing-dot production host', () => {
+      assert.throws(() => assertMcpUrlAllowed('https://mcp.fd.xyz./', PRODUCTION.authority));
+    });
+
+    it('accepts IPv6 loopback for non-production', () => {
+      assert.doesNotThrow(() => assertMcpUrlAllowed('http://[::1]:5000', DEV_AUTHORITY));
+    });
   });
 
   describe('assertMcpUrlAllowed with production credentials', () => {

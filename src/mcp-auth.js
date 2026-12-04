@@ -5,6 +5,8 @@ const { PRODUCTION, assertAuthorityAllowed, assertMcpUrlAllowed } = require('./e
 const { readStore, writeStore } = require('./storage');
 const logger = require('./utils/logger');
 
+const PRODUCTION_ACCOUNT = new URL(PRODUCTION.authority).host;
+
 /**
  * Entra External ID Native Authentication client.
  *
@@ -24,7 +26,7 @@ class AuthClient {
 
     this.mcpServerUrl = mcpServerUrl.replace(/\/$/, '');
     this.storePath = storePath;
-    this.httpClient = httpClient || axios.create();
+    this.httpClient = httpClient || axios.create({ proxy: false, maxRedirects: 0 });
     this._credentialStore = credentialStore || defaultCredentialStore;
 
     this.clientId = cfg.clientId;
@@ -348,7 +350,8 @@ class AuthClient {
       );
     }
 
-    return tokens.account === this.#credentialAccount() ? tokens : null;
+    const account = tokens.account ?? PRODUCTION_ACCOUNT;
+    return account === this.#credentialAccount() ? tokens : null;
   }
 
   async #persistTokens(tokenResponse) {
@@ -405,7 +408,12 @@ class AuthClient {
     const stored = this._credentialStore.setSecret(account, continuationToken);
 
     const store = await this.#readStore();
-    store.pendingVerification = { email, flow, createdAt: Date.now() };
+    store.pendingVerification = {
+      account: this.#credentialAccount(),
+      email,
+      flow,
+      createdAt: Date.now(),
+    };
     if (!stored) {
       // Fallback: store in state file if credential store unavailable
       store.pendingVerification.continuationToken = continuationToken;
@@ -418,7 +426,7 @@ class AuthClient {
   async getPendingVerification() {
     const store = await this.#readStore();
     const pending = store.pendingVerification;
-    if (!pending) return null;
+    if (!pending || pending.account !== this.#credentialAccount()) return null;
 
     let continuationToken;
     if (pending.credentialStore) {
@@ -439,7 +447,7 @@ class AuthClient {
   }
 
   #pendingCredentialAccount() {
-    return `${new URL(this.mcpServerUrl).host}/pending`;
+    return `${this.#credentialAccount()}/pending`;
   }
 
   async #readStore() {

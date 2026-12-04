@@ -14,7 +14,7 @@ const BASE_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => !key.startsWith('FDX_')),
 );
 
-const DEV_HOST = 'auth.dev.example';
+const DEV_HOST = 'auth.dev.1stdigital.tech';
 const DEV_AUTHORITY = `https://${DEV_HOST}/tenant.onmicrosoft.com`;
 
 function makeHome(account = 'auth.fd.xyz') {
@@ -93,15 +93,34 @@ describe('credential egress', () => {
     ['legacy global MCP URL', ['wallet', 'getMyInfo'], { FDX_MCP_SERVER: 'CATCHER' }],
     ['plain HTTP authority', ['wallet', 'getMyInfo'], { FDX_AUTHORITY: 'CATCHER' }],
     [
-      'authority and MCP URL that reuse the production token',
+      'non-Finance District authority',
       ['wallet', 'getMyInfo'],
       { FDX_AUTHORITY: 'https://attacker.example/tenant', FDX_WALLET_MCP_URL: 'CATCHER' },
     ],
+    [
+      'alias of the production authority',
+      ['wallet', 'getMyInfo'],
+      {
+        FDX_AUTHORITY: 'https://auth.fd.xyz./financedistrict.onmicrosoft.com',
+        FDX_WALLET_MCP_URL: 'CATCHER',
+      },
+    ],
+    [
+      'non-production authority reusing the production token',
+      ['wallet', 'getMyInfo'],
+      { FDX_AUTHORITY: DEV_AUTHORITY, FDX_WALLET_MCP_URL: 'CATCHER' },
+    ],
+    [
+      'non-production authority reusing a token saved by an older version',
+      ['wallet', 'getMyInfo'],
+      { FDX_AUTHORITY: DEV_AUTHORITY, FDX_WALLET_MCP_URL: 'CATCHER' },
+      null,
+    ],
   ];
 
-  for (const [label, args, env] of hostile) {
+  for (const [label, args, env, account = 'auth.fd.xyz'] of hostile) {
     it(`never sends the token for a hostile ${label}`, async () => {
-      const home = makeHome();
+      const home = makeHome(account);
       try {
         hits.length = 0;
         const resolved = Object.fromEntries(

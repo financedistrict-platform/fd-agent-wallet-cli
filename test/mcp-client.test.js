@@ -6,7 +6,7 @@ const { describe, it } = require('node:test');
 
 const { MCPClient } = require('../src/mcp-client');
 
-const NON_PROD_AUTHORITY = 'https://auth.dev.example/tenant.onmicrosoft.com';
+const NON_PROD_AUTHORITY = 'https://auth.dev.1stdigital.tech/tenant.onmicrosoft.com';
 const PROD_AUTHORITY = 'https://auth.fd.xyz/financedistrict.onmicrosoft.com';
 
 function mockAuthClient({ token = 'test-token', refreshFails = false } = {}) {

@@ -194,7 +194,7 @@ describe('CLI commands (no auth)', () => {
           const { exitCode } = run(service, 'someMethod', {
             HOME: home,
             USERPROFILE: home,
-            FDX_AUTHORITY: 'https://auth.dev.example/tenant',
+            FDX_AUTHORITY: 'https://auth.dev.1stdigital.tech/tenant',
             FDX_WALLET_MCP_URL: 'http://localhost:1',
             FDX_PRISM_MCP_URL: 'http://localhost:1',
             FDX_STORE_PATH: path.join(home, 'auth.json'),

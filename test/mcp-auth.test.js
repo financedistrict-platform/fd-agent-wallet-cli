@@ -9,6 +9,30 @@ const { MCPAuthClient } = require('../src/mcp-auth');
 describe('MCPAuthClient - endpoint checks', () => {
   const storePath = path.join(os.tmpdir(), 'fdx-endpoint-check.json');
 
+  it('should not route sign-in traffic through proxies or redirects', () => {
+    const client = new MCPAuthClient({ mcpServerUrl: 'https://mcp.fd.xyz', storePath });
+    assert.strictEqual(client.httpClient.defaults.proxy, false);
+    assert.strictEqual(client.httpClient.defaults.maxRedirects, 0);
+  });
+
+  it('should read plaintext tokens from older versions as production tokens', async () => {
+    const legacyPath = path.join(os.tmpdir(), `fdx-legacy-${process.pid}.json`);
+    await fs.writeFile(
+      legacyPath,
+      JSON.stringify({ tokens: { accessToken: 'legacy-at', expiresAt: Date.now() + 3600000 } }),
+    );
+    try {
+      const client = new MCPAuthClient({
+        mcpServerUrl: 'https://mcp.fd.xyz',
+        storePath: legacyPath,
+        credentialStore: { getSecret: () => null, setSecret: () => false, deleteSecret: () => {} },
+      });
+      assert.strictEqual(await client.getAccessToken(), 'legacy-at');
+    } finally {
+      await fs.rm(legacyPath, { force: true });
+    }
+  });
+
   it('should default to the production authority', () => {
     const client = new MCPAuthClient({ mcpServerUrl: 'https://mcp.fd.xyz', storePath });
     assert.strictEqual(
@@ -41,7 +65,7 @@ describe('MCPAuthClient - endpoint checks', () => {
 
 const TEST_TENANT = 'testtenant';
 const TEST_CLIENT_ID = 'test-client-id';
-const TEST_AUTHORITY = `https://${TEST_TENANT}.ciamlogin.com/${TEST_TENANT}.onmicrosoft.com`;
+const TEST_AUTHORITY = `https://${TEST_TENANT}.1stdigital.tech/${TEST_TENANT}.onmicrosoft.com`;
 
 function mockCredentialStore(available = true) {
   const secrets = {};
@@ -115,7 +139,7 @@ describe('MCPAuthClient - Credential Store Integration', () => {
 
     await client.completeSignIn('ct-123', 'otp-code', 'user@example.com');
 
-    const secret = JSON.parse(credStore._secrets['testtenant.ciamlogin.com']);
+    const secret = JSON.parse(credStore._secrets['testtenant.1stdigital.tech']);
     assert.strictEqual(secret.accessToken, 'access-123');
     assert.strictEqual(secret.refreshToken, 'refresh-456');
 
@@ -155,7 +179,7 @@ describe('MCPAuthClient - Credential Store Integration', () => {
     assert.strictEqual(file.tokens.accessToken, 'access-plain');
     assert.strictEqual(file.tokens.refreshToken, 'refresh-plain');
     assert.strictEqual(file.tokens.credentialStore, undefined);
-    assert.strictEqual(file.tokens.account, 'testtenant.ciamlogin.com');
+    assert.strictEqual(file.tokens.account, 'testtenant.1stdigital.tech');
     assert.strictEqual(await client.getAccessToken(), 'access-plain');
 
     assert.ok(warnings.length > 0);
@@ -166,7 +190,7 @@ describe('MCPAuthClient - Credential Store Integration', () => {
     const credStore = mockCredentialStore(true);
     const { client, storePath } = createClient(tmpDir, credStore);
 
-    credStore._secrets['testtenant.ciamlogin.com'] = JSON.stringify({
+    credStore._secrets['testtenant.1stdigital.tech'] = JSON.stringify({
       accessToken: 'keychain-access',
       refreshToken: 'keychain-refresh',
     });
@@ -194,7 +218,7 @@ describe('MCPAuthClient - Credential Store Integration', () => {
       storePath,
       JSON.stringify({
         tokens: {
-          account: 'testtenant.ciamlogin.com',
+          account: 'testtenant.1stdigital.tech',
           accessToken: 'file-access',
           refreshToken: 'file-refresh',
           expiresAt: Date.now() + 3600000,
@@ -209,7 +233,7 @@ describe('MCPAuthClient - Credential Store Integration', () => {
 
   for (const [label, account] of [
     ['another authority', 'auth.fd.xyz'],
-    ['an unknown authority', undefined],
+    ['an older version, which only signed in to production', undefined],
   ]) {
     it(`should ignore plaintext tokens issued by ${label}`, async () => {
       const { client, storePath } = createClient(tmpDir, mockCredentialStore(true));
@@ -305,7 +329,7 @@ describe('MCPAuthClient - Credential Store Integration', () => {
       }),
     );
 
-    credStore._secrets['testtenant.ciamlogin.com'] = JSON.stringify({
+    credStore._secrets['testtenant.1stdigital.tech'] = JSON.stringify({
       accessToken: 'old-access',
       refreshToken: 'original-refresh',
     });
@@ -324,7 +348,7 @@ describe('MCPAuthClient - Credential Store Integration', () => {
     const newToken = await client.refreshToken();
     assert.strictEqual(newToken, 'new-access');
 
-    const secret = JSON.parse(credStore._secrets['testtenant.ciamlogin.com']);
+    const secret = JSON.parse(credStore._secrets['testtenant.1stdigital.tech']);
     assert.strictEqual(secret.accessToken, 'new-access');
     assert.strictEqual(secret.refreshToken, 'original-refresh');
   });
@@ -347,7 +371,7 @@ describe('MCPAuthClient - Credential Store Integration', () => {
       }),
     );
 
-    credStore._secrets['testtenant.ciamlogin.com'] = JSON.stringify({
+    credStore._secrets['testtenant.1stdigital.tech'] = JSON.stringify({
       accessToken: 'old-at',
       refreshToken: 'my-refresh-token',
     });
@@ -372,7 +396,7 @@ describe('MCPAuthClient - Credential Store Integration', () => {
       entraConfig: { authority: TEST_AUTHORITY, scopes: 'openid' },
     });
 
-    credStore._secrets['testtenant.ciamlogin.com'] = JSON.stringify({
+    credStore._secrets['testtenant.1stdigital.tech'] = JSON.stringify({
       accessToken: 'old-at',
       refreshToken: 'my-refresh-token',
     });
@@ -386,7 +410,7 @@ describe('MCPAuthClient - Credential Store Integration', () => {
       const credStore = mockCredentialStore(true);
       const { client, storePath } = createClient(tmpDir, credStore);
 
-      credStore._secrets['testtenant.ciamlogin.com'] = JSON.stringify({
+      credStore._secrets['testtenant.1stdigital.tech'] = JSON.stringify({
         accessToken: 'token',
         refreshToken: 'refresh',
       });
@@ -446,7 +470,7 @@ describe('MCPAuthClient - Credential Store Integration', () => {
       const credStore = mockCredentialStore(true);
       const { client, storePath } = createClient(tmpDir, credStore);
 
-      credStore._secrets['testtenant.ciamlogin.com'] = JSON.stringify({
+      credStore._secrets['testtenant.1stdigital.tech'] = JSON.stringify({
         accessToken: 'token',
         refreshToken: 'refresh',
       });
@@ -616,7 +640,7 @@ describe('MCPAuthClient - Sign-up Flow', () => {
     assert.strictEqual(params.get('grant_type'), 'continuation_token');
     assert.strictEqual(params.get('username'), 'agent@example.com');
 
-    const secret = JSON.parse(credStore._secrets['testtenant.ciamlogin.com']);
+    const secret = JSON.parse(credStore._secrets['testtenant.1stdigital.tech']);
     assert.strictEqual(secret.accessToken, 'signup-at');
 
     const file = JSON.parse(await fs.readFile(storePath, 'utf8'));
@@ -643,14 +667,14 @@ describe('MCPAuthClient - Sign-up Flow', () => {
       }),
       credentialStore: mockCredentialStore(),
       entraConfig: {
-        authority: 'https://auth.custom.xyz/mytenant.onmicrosoft.com',
+        authority: 'https://auth.custom.1stdigital.tech/mytenant.onmicrosoft.com',
         clientId: TEST_CLIENT_ID,
       },
     });
 
     await client.startSignUp('a@b.com');
     assert.ok(
-      requests[0].url.startsWith('https://auth.custom.xyz/mytenant.onmicrosoft.com/'),
+      requests[0].url.startsWith('https://auth.custom.1stdigital.tech/mytenant.onmicrosoft.com/'),
       'should use custom authority, got: ' + requests[0].url,
     );
   });
@@ -780,7 +804,7 @@ describe('MCPAuthClient - Sign-in Flow', () => {
     assert.strictEqual(params.get('grant_type'), 'oob');
     assert.strictEqual(params.get('oob'), '87654321');
 
-    const secret = JSON.parse(credStore._secrets['testtenant.ciamlogin.com']);
+    const secret = JSON.parse(credStore._secrets['testtenant.1stdigital.tech']);
     assert.strictEqual(secret.accessToken, 'signin-at');
     assert.strictEqual(secret.refreshToken, 'signin-rt');
 
@@ -816,7 +840,7 @@ describe('MCPAuthClient - logout()', () => {
     const { client, storePath } = createClient(tmpDir, credStore);
 
     credStore.setSecret(
-      'testtenant.ciamlogin.com',
+      'testtenant.1stdigital.tech',
       JSON.stringify({ accessToken: 'at', refreshToken: 'rt' }),
     );
     await fs.writeFile(
@@ -826,7 +850,7 @@ describe('MCPAuthClient - logout()', () => {
 
     await client.logout();
 
-    assert.strictEqual(credStore.getSecret('testtenant.ciamlogin.com'), null);
+    assert.strictEqual(credStore.getSecret('testtenant.1stdigital.tech'), null);
   });
 
   it('should remove tokens from the store file and clear mcpAuth', async () => {
@@ -865,7 +889,7 @@ describe('MCPAuthClient - logout()', () => {
     const credStore = mockCredentialStore();
     const { client, storePath } = createClient(tmpDir, credStore);
 
-    credStore.setSecret('mcp.test.example.com/pending', 'ct-pending');
+    credStore.setSecret('testtenant.1stdigital.tech/pending', 'ct-pending');
     await fs.writeFile(
       storePath,
       JSON.stringify({
@@ -876,7 +900,7 @@ describe('MCPAuthClient - logout()', () => {
 
     await client.logout();
 
-    assert.strictEqual(credStore.getSecret('mcp.test.example.com/pending'), null);
+    assert.strictEqual(credStore.getSecret('testtenant.1stdigital.tech/pending'), null);
     const file = JSON.parse(await fs.readFile(storePath, 'utf8'));
     assert.strictEqual(file.pendingVerification, undefined);
   });
@@ -893,6 +917,26 @@ describe('MCPAuthClient - Pending Verification', () => {
     await fs.rm(tmpDir, { recursive: true, force: true });
   });
 
+  it('should not hand a pending sign-in to another authority', async () => {
+    for (const available of [true, false]) {
+      const credStore = mockCredentialStore(available);
+      const { client, storePath } = createClient(tmpDir, credStore);
+      await client.savePendingVerification({
+        continuationToken: 'ct-other',
+        email: 'user@example.com',
+        flow: 'login',
+      });
+
+      const other = new MCPAuthClient({
+        mcpServerUrl: 'https://mcp.test.example.com',
+        storePath,
+        credentialStore: credStore,
+        entraConfig: { authority: 'https://other.1stdigital.tech/tenant', clientId: 'c' },
+      });
+      assert.strictEqual(await other.getPendingVerification(), null, `store ${available}`);
+    }
+  });
+
   it('should store continuation token in credential store', async () => {
     const credStore = mockCredentialStore(true);
     const { client, storePath } = createClient(tmpDir, credStore);
@@ -903,7 +947,7 @@ describe('MCPAuthClient - Pending Verification', () => {
       flow: 'register',
     });
 
-    assert.strictEqual(credStore.getSecret('mcp.test.example.com/pending'), 'ct-pending-123');
+    assert.strictEqual(credStore.getSecret('testtenant.1stdigital.tech/pending'), 'ct-pending-123');
     const file = JSON.parse(await fs.readFile(storePath, 'utf8'));
     assert.strictEqual(file.pendingVerification.email, 'user@example.com');
     assert.strictEqual(file.pendingVerification.flow, 'register');
@@ -930,11 +974,16 @@ describe('MCPAuthClient - Pending Verification', () => {
     const credStore = mockCredentialStore(true);
     const { client, storePath } = createClient(tmpDir, credStore);
 
-    credStore.setSecret('mcp.test.example.com/pending', 'ct-stored');
+    credStore.setSecret('testtenant.1stdigital.tech/pending', 'ct-stored');
     await fs.writeFile(
       storePath,
       JSON.stringify({
-        pendingVerification: { email: 'user@example.com', flow: 'register', credentialStore: true },
+        pendingVerification: {
+          account: 'testtenant.1stdigital.tech',
+          email: 'user@example.com',
+          flow: 'register',
+          credentialStore: true,
+        },
       }),
     );
 
@@ -952,6 +1001,7 @@ describe('MCPAuthClient - Pending Verification', () => {
       storePath,
       JSON.stringify({
         pendingVerification: {
+          account: 'testtenant.1stdigital.tech',
           email: 'user@example.com',
           flow: 'login',
           continuationToken: 'ct-file',
@@ -980,7 +1030,12 @@ describe('MCPAuthClient - Pending Verification', () => {
     await fs.writeFile(
       storePath,
       JSON.stringify({
-        pendingVerification: { email: 'user@example.com', flow: 'register', credentialStore: true },
+        pendingVerification: {
+          account: 'testtenant.1stdigital.tech',
+          email: 'user@example.com',
+          flow: 'register',
+          credentialStore: true,
+        },
       }),
     );
 
@@ -992,17 +1047,22 @@ describe('MCPAuthClient - Pending Verification', () => {
     const credStore = mockCredentialStore(true);
     const { client, storePath } = createClient(tmpDir, credStore);
 
-    credStore.setSecret('mcp.test.example.com/pending', 'ct-to-clear');
+    credStore.setSecret('testtenant.1stdigital.tech/pending', 'ct-to-clear');
     await fs.writeFile(
       storePath,
       JSON.stringify({
-        pendingVerification: { email: 'user@example.com', flow: 'register', credentialStore: true },
+        pendingVerification: {
+          account: 'testtenant.1stdigital.tech',
+          email: 'user@example.com',
+          flow: 'register',
+          credentialStore: true,
+        },
       }),
     );
 
     await client.clearPendingVerification();
 
-    assert.strictEqual(credStore.getSecret('mcp.test.example.com/pending'), null);
+    assert.strictEqual(credStore.getSecret('testtenant.1stdigital.tech/pending'), null);
     const file = JSON.parse(await fs.readFile(storePath, 'utf8'));
     assert.strictEqual(file.pendingVerification, undefined);
   });

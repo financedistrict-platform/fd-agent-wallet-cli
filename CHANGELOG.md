@@ -5,16 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.5.2] - 2026-12-04
+## [0.6.0] - 2026-12-04
 
 ### Security
 
-- **Production tokens only go to production hosts.** With the production authority, the
-  access token is only sent to `https://mcp.fd.xyz`, `https://wallet-mcp.fd.xyz` and
+- **Production tokens only go to production hosts.** With a production authority, the access
+  token is only sent to `https://mcp.fd.xyz`, `https://wallet-mcp.fd.xyz` and
   `https://prism-mcp.fd.xyz`. Any other MCP URL is refused before a connection is opened.
-- **Tokens are tied to their authority.** A non-production `FDX_AUTHORITY` signs in and stores
-  tokens separately, in the OS credential store and in the plaintext fallback alike, so
-  changing the authority never reuses or refreshes production tokens elsewhere.
+- **Only Finance District sign-in hosts are accepted.** `FDX_AUTHORITY` must be plain HTTPS on
+  a host under `fd.xyz` (always treated as production) or `1stdigital.tech` (non-production).
+  Ports, trailing dots and other hosts are refused.
+- **Tokens and pending sign-ins are tied to their authority host**, in the OS credential store
+  and in the plaintext fallback alike. Changing the authority never reuses production tokens.
+- **Sign-in requests ignore proxy environment variables and redirects**, so refresh tokens and
+  OTP codes are never handed to an HTTP proxy in plaintext.
 - **`.env` is no longer loaded** from the working directory.
 - **`fdx config` no longer persists endpoints.** Only `log_level` can be set. Old keys such as
   `authority` or `wallet_mcp_url` in `~/.fdx/config.json` are ignored with a warning.
@@ -23,12 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `FDX_MCP_SERVER`. Setting it is an error; use `FDX_WALLET_MCP_URL` / `FDX_PRISM_MCP_URL`.
 - The `dotenv` dependency, and `getServiceUrl` from the library exports (use `resolveEndpoints`).
+- A custom `authClient` passed to `MCPClient` must expose `entraAuthority`.
 
 ### Upgrade notes
 
-- Tokens stored in plaintext (no OS credential store) by older versions are not reused. Run
-  `fdx login` once after upgrading.
+- Existing production sign-ins keep working; no new login is needed.
 - Non-production setups must set `FDX_AUTHORITY` (and `FDX_CLIENT_ID`) next to the MCP URLs.
+- Sign-in no longer goes through `HTTP(S)_PROXY`. Networks that require a proxy for
+  `auth.fd.xyz` are not supported.
 
 ## [0.5.1] - 2026-10-05
 

@@ -121,6 +121,17 @@ fdx prism listPayments --help                      # show params from service in
 # ... tools are auto-discovered — run fdx prism to see what's available
 ```
 
+### Read-Only Mode
+
+`fdx read <service> <method>` runs a tool only if the server marks it read-only
+(`readOnlyHint`). Any other tool, or an unknown one, is refused before it is called. Agent
+frameworks can pre-approve this single command and keep every other tool behind human approval.
+
+```bash
+fdx read wallet getWalletOverview --chainKey base   # runs
+fdx read wallet transferTokens --amount 10          # refused, use fdx wallet transferTokens
+```
+
 ### JSON Output
 
 All output is JSON, making it easy for agents to parse:

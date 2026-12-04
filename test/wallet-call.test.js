@@ -125,4 +125,44 @@ describe('wallet-call', () => {
 
     assert.strictEqual(exitCode(), null);
   });
+
+  describe('read-only mode', () => {
+    const readTool = { name: 'readTool', annotations: { readOnlyHint: true } };
+
+    it('runs a tool the server marks read-only', async () => {
+      const calls = mockClient({ tools: [readTool] });
+      const walletCall = require('../bin/commands/wallet-call');
+
+      await walletCall(['readTool'], { readOnly: true });
+
+      assert.ok(calls.some((c) => c.callTool === 'readTool'));
+      assert.strictEqual(exitCode(), null);
+    });
+
+    for (const [label, tool] of [
+      ['marked as a write tool', { name: 'writeTool', annotations: { readOnlyHint: false } }],
+      ['without annotations', { name: 'writeTool' }],
+    ]) {
+      it(`refuses a tool ${label} without calling it`, async () => {
+        const calls = mockClient({ tools: [tool] });
+        const walletCall = require('../bin/commands/wallet-call');
+
+        await walletCall(['writeTool', '--amount', '1'], { readOnly: true });
+
+        assert.ok(!calls.some((c) => c.callTool), 'tool must not be called');
+        assert.strictEqual(exitCode(), 1);
+        assert.ok(consoleErrors.join(' ').includes('fdx wallet writeTool'));
+      });
+    }
+
+    it('refuses an unknown tool without calling it', async () => {
+      const calls = mockClient({ tools: [readTool] });
+      const walletCall = require('../bin/commands/wallet-call');
+
+      await walletCall(['missingTool'], { readOnly: true });
+
+      assert.ok(!calls.some((c) => c.callTool), 'tool must not be called');
+      assert.strictEqual(exitCode(), 1);
+    });
+  });
 });

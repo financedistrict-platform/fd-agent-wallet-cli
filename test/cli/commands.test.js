@@ -184,6 +184,19 @@ describe('CLI commands (no auth)', () => {
     });
   });
 
+  describe('fdx read', () => {
+    it('rejects an unknown service', () => {
+      const { stderr, exitCode } = run('read', 'payments', 'listPayments');
+      assert.strictEqual(exitCode, 1);
+      assert.ok(stderr.includes('Unknown service'), stderr);
+    });
+
+    it('requires a service', () => {
+      const { exitCode } = run('read');
+      assert.strictEqual(exitCode, 1);
+    });
+  });
+
   describe('failure exits cleanly', () => {
     const ABORT = 3221226505;
 

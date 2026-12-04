@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.6.0] - 2026-12-04
 
+### Added
+
+- `fdx read <service> <method>` runs a tool only if the server marks it read-only, so agents
+  can pre-approve one command without pre-approving transfers, payments or settings changes.
+
 ### Security
 
 - **Production tokens only go to production hosts.** With a production authority, the access

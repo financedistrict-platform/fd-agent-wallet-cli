@@ -2,6 +2,7 @@ const pc = require('picocolors');
 
 const { createClientFromEnv } = require('../../src');
 const { parseArgs } = require('../../src/utils/args');
+const { rejectUnlessReadOnly } = require('../helpers/read-only');
 const createSpinner = require('../helpers/spinner');
 const { coerceArgsBySchema } = require('../helpers/wallet-method-registry');
 
@@ -96,7 +97,7 @@ async function showToolHelp(method) {
   }
 }
 
-module.exports = async function prismCall(argv) {
+module.exports = async function prismCall(argv, { readOnly = false } = {}) {
   const method = argv[0];
 
   if (!method) {
@@ -117,6 +118,11 @@ module.exports = async function prismCall(argv) {
   try {
     const tools = await client.listTools();
     const tool = tools.find((t) => t.name === method);
+
+    if (readOnly && rejectUnlessReadOnly(tool, { serviceName: 'prism', method, spinner })) {
+      exitCode = 1;
+      return;
+    }
 
     let coercedArgs;
     try {

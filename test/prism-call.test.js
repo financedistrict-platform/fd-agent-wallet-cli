@@ -193,4 +193,44 @@ describe('prism-call', () => {
 
     assert.strictEqual(exitCode(), 1);
   });
+
+  describe('read-only mode', () => {
+    const readTool = { name: 'readTool', annotations: { readOnlyHint: true } };
+
+    it('runs a tool the server marks read-only', async () => {
+      const calls = mockClient({ tools: [readTool] });
+      const prismCall = require('../bin/commands/prism-call');
+
+      await prismCall(['readTool'], { readOnly: true });
+
+      assert.ok(calls.some((c) => c.callTool === 'readTool'));
+      assert.strictEqual(exitCode(), null);
+    });
+
+    for (const [label, tool] of [
+      ['marked as a write tool', { name: 'writeTool', annotations: { readOnlyHint: false } }],
+      ['without annotations', { name: 'writeTool' }],
+    ]) {
+      it(`refuses a tool ${label} without calling it`, async () => {
+        const calls = mockClient({ tools: [tool] });
+        const prismCall = require('../bin/commands/prism-call');
+
+        await prismCall(['writeTool', '--amount', '1'], { readOnly: true });
+
+        assert.ok(!calls.some((c) => c.callTool), 'tool must not be called');
+        assert.strictEqual(exitCode(), 1);
+        assert.ok(consoleErrors.join(' ').includes('fdx prism writeTool'));
+      });
+    }
+
+    it('refuses an unknown tool without calling it', async () => {
+      const calls = mockClient({ tools: [readTool] });
+      const prismCall = require('../bin/commands/prism-call');
+
+      await prismCall(['missingTool'], { readOnly: true });
+
+      assert.ok(!calls.some((c) => c.callTool), 'tool must not be called');
+      assert.strictEqual(exitCode(), 1);
+    });
+  });
 });

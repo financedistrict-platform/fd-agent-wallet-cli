@@ -168,6 +168,28 @@ program
   });
 
 program
+  .command('read')
+  .description('Run a tool only if the server marks it read-only')
+  .argument('<service>', 'wallet or prism')
+  .argument('[method]', 'tool name to invoke')
+  .allowUnknownOption()
+  .allowExcessArguments(true)
+  .passThroughOptions()
+  .action(async (service, method, _opts, cmd) => {
+    const argv = [method, ...cmd.args.slice(2)].filter(Boolean);
+    if (service === 'wallet') {
+      await require('./commands/wallet-call')(argv, { serviceName: 'wallet', readOnly: true });
+      return;
+    }
+    if (service === 'prism') {
+      await require('./commands/prism-call')(argv, { readOnly: true });
+      return;
+    }
+    console.error(pc.red(`Unknown service "${service}". Use wallet or prism.`));
+    process.exitCode = 1;
+  });
+
+program
   .command('services')
   .description('List available services')
   .action(() => {

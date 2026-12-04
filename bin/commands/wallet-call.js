@@ -2,6 +2,7 @@ const pc = require('picocolors');
 
 const { createClientFromEnv } = require('../../src');
 const { parseArgs } = require('../../src/utils/args');
+const { rejectUnlessReadOnly } = require('../helpers/read-only');
 const createSpinner = require('../helpers/spinner');
 const { levenshtein, coerceArgsBySchema } = require('../helpers/wallet-method-registry');
 
@@ -129,7 +130,10 @@ function findClosestTool(input, methods) {
   return null;
 }
 
-module.exports = async function walletCall(argv, { serviceName = 'wallet' } = {}) {
+module.exports = async function walletCall(
+  argv,
+  { serviceName = 'wallet', readOnly = false } = {},
+) {
   const method = argv[0];
 
   if (!method) {
@@ -163,6 +167,8 @@ module.exports = async function walletCall(argv, { serviceName = 'wallet' } = {}
       process.exitCode = 1;
       return;
     }
+
+    if (readOnly && rejectUnlessReadOnly(tool, { serviceName, method, spinner })) return;
 
     let coercedArgs;
     try {

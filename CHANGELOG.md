@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `fdx read <service> <method>` runs a tool only if the server marks it read-only, so agents
   can pre-approve one command without pre-approving transfers, payments or settings changes.
+  It always reads tool annotations from the server, so an edited local tools cache cannot mark
+  a write tool as read-only.
 
 ### Security
 

@@ -2,20 +2,25 @@ const pc = require('picocolors');
 
 const { createClientFromEnv } = require('../../src');
 const { parseArgs } = require('../../src/utils/args');
-const { rejectUnlessReadOnly } = require('../helpers/read-only');
+const { isReadOnly, rejectUnlessReadOnly } = require('../helpers/read-only');
 const createSpinner = require('../helpers/spinner');
 const { levenshtein, coerceArgsBySchema } = require('../helpers/wallet-method-registry');
 
-async function showToolsList(serviceName, hint) {
+function commandFor(serviceName, readOnly) {
+  return readOnly ? `fdx read ${serviceName}` : `fdx ${serviceName}`;
+}
+
+async function showToolsList(serviceName, command, readOnly) {
   const client = createClientFromEnv(serviceName);
   const spinner = createSpinner('Fetching wallet tools...').start();
 
   try {
-    const tools = await client.listTools();
+    const all = await client.listTools({ fresh: readOnly });
+    const tools = readOnly ? all.filter(isReadOnly) : all;
     spinner.success({ text: `${tools.length} tools available` });
 
     console.log('');
-    console.log(`Usage: fdx wallet ${pc.cyan('<method>')} [--param value ...]`);
+    console.log(`Usage: ${command} ${pc.cyan('<method>')} [--param value ...]`);
     console.log('');
 
     for (const tool of tools) {
@@ -23,13 +28,7 @@ async function showToolsList(serviceName, hint) {
     }
 
     console.log('');
-
-    if (hint) {
-      console.log(hint);
-      console.log('');
-    }
-
-    console.log(pc.dim('Run fdx wallet <method> --help for parameter details.'));
+    console.log(pc.dim(`Run ${command} <method> --help for parameter details.`));
   } catch (error) {
     spinner.error({ text: 'Failed to fetch tools' });
     console.error(pc.red(error.message));
@@ -42,7 +41,7 @@ async function showToolsList(serviceName, hint) {
   }
 }
 
-async function showToolHelp(serviceName, method) {
+async function showToolHelp(serviceName, method, command) {
   const client = createClientFromEnv(serviceName);
   const spinner = createSpinner(`Fetching ${method} schema...`).start();
 
@@ -96,7 +95,7 @@ async function showToolHelp(serviceName, method) {
 
     const exampleArgs = reqParams.map(([name]) => `--${name} "..."`).join(' ');
     console.log(pc.dim('Example:'));
-    console.log(`  fdx wallet ${method} ${exampleArgs}`);
+    console.log(`  ${command} ${method} ${exampleArgs}`);
   } catch (error) {
     spinner.error({ text: 'Failed to fetch schema' });
     console.error(pc.red(error.message));
@@ -135,14 +134,15 @@ module.exports = async function walletCall(
   { serviceName = 'wallet', readOnly = false } = {},
 ) {
   const method = argv[0];
+  const command = commandFor(serviceName, readOnly);
 
   if (!method) {
-    await showToolsList(serviceName);
+    await showToolsList(serviceName, command, readOnly);
     return;
   }
 
   if (argv.slice(1).includes('--help')) {
-    await showToolHelp(serviceName, method);
+    await showToolHelp(serviceName, method, command);
     return;
   }
 
@@ -151,7 +151,7 @@ module.exports = async function walletCall(
   const spinner = createSpinner(`Calling ${pc.cyan(method)}...`).start();
 
   try {
-    const tools = await client.listTools();
+    const tools = await client.listTools({ fresh: readOnly });
     const tool = tools.find((t) => t.name === method);
 
     if (!tool) {
@@ -163,7 +163,7 @@ module.exports = async function walletCall(
       if (suggestion) {
         console.log(pc.yellow(`Did you mean ${pc.cyan(suggestion)}?`));
       }
-      console.log(pc.dim('Run fdx wallet to see all available methods.'));
+      console.log(pc.dim(`Run ${command} to see all available methods.`));
       process.exitCode = 1;
       return;
     }
@@ -176,7 +176,7 @@ module.exports = async function walletCall(
     } catch (coercionError) {
       spinner.error({ text: `${method} failed` });
       console.error(pc.red(coercionError.message));
-      console.error(pc.dim(`  Run fdx wallet ${method} --help for usage details.`));
+      console.error(pc.dim(`  Run ${command} ${method} --help for usage details.`));
       process.exitCode = 1;
       return;
     }
@@ -186,7 +186,7 @@ module.exports = async function walletCall(
     if (result.error) {
       spinner.error({ text: `${method} failed` });
       console.error(JSON.stringify({ error: result.error }, null, 2));
-      console.error(pc.dim(`  Run fdx wallet ${method} --help for usage details.`));
+      console.error(pc.dim(`  Run ${command} ${method} --help for usage details.`));
       process.exitCode = 1;
       return;
     }

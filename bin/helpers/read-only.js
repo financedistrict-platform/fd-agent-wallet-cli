@@ -1,7 +1,11 @@
 const pc = require('picocolors');
 
+function isReadOnly(tool) {
+  return tool?.annotations?.readOnlyHint === true;
+}
+
 function rejectUnlessReadOnly(tool, { serviceName, method, spinner }) {
-  if (tool?.annotations?.readOnlyHint === true) return false;
+  if (isReadOnly(tool)) return false;
   spinner.error({ text: `${method} is not a read-only tool` });
   console.error(
     pc.red(`fdx read only runs tools that the ${serviceName} server marks as read-only.`),
@@ -11,4 +15,4 @@ function rejectUnlessReadOnly(tool, { serviceName, method, spinner }) {
   return true;
 }
 
-module.exports = { rejectUnlessReadOnly };
+module.exports = { isReadOnly, rejectUnlessReadOnly };

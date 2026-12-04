@@ -2,20 +2,25 @@ const pc = require('picocolors');
 
 const { createClientFromEnv } = require('../../src');
 const { parseArgs } = require('../../src/utils/args');
-const { rejectUnlessReadOnly } = require('../helpers/read-only');
+const { isReadOnly, rejectUnlessReadOnly } = require('../helpers/read-only');
 const createSpinner = require('../helpers/spinner');
 const { coerceArgsBySchema } = require('../helpers/wallet-method-registry');
 
-async function showToolsList() {
+function commandFor(readOnly) {
+  return readOnly ? 'fdx read prism' : 'fdx prism';
+}
+
+async function showToolsList(command, readOnly) {
   const client = createClientFromEnv('prism');
   const spinner = createSpinner('Fetching Prism tools...').start();
 
   try {
-    const tools = await client.listTools();
+    const all = await client.listTools({ fresh: readOnly });
+    const tools = readOnly ? all.filter(isReadOnly) : all;
     spinner.success({ text: `${tools.length} tools available` });
 
     console.log('');
-    console.log(`Usage: fdx prism ${pc.cyan('<method>')} [--param value ...]`);
+    console.log(`Usage: ${command} ${pc.cyan('<method>')} [--param value ...]`);
     console.log('');
 
     for (const tool of tools) {
@@ -23,7 +28,7 @@ async function showToolsList() {
     }
 
     console.log('');
-    console.log(pc.dim('Run fdx prism <method> --help for parameter details.'));
+    console.log(pc.dim(`Run ${command} <method> --help for parameter details.`));
   } catch (error) {
     spinner.error({ text: 'Failed to fetch tools' });
     console.error(pc.red(error.message));
@@ -36,7 +41,7 @@ async function showToolsList() {
   }
 }
 
-async function showToolHelp(method) {
+async function showToolHelp(method, command) {
   const client = createClientFromEnv('prism');
   const spinner = createSpinner(`Fetching ${method} schema...`).start();
 
@@ -87,7 +92,7 @@ async function showToolHelp(method) {
 
     const exampleArgs = reqParams.map(([name]) => `--${name} "..."`).join(' ');
     console.log(pc.dim('Example:'));
-    console.log(`  fdx prism ${method} ${exampleArgs}`);
+    console.log(`  ${command} ${method} ${exampleArgs}`);
   } catch (error) {
     spinner.error({ text: 'Failed to fetch schema' });
     console.error(pc.red(error.message));
@@ -99,14 +104,15 @@ async function showToolHelp(method) {
 
 module.exports = async function prismCall(argv, { readOnly = false } = {}) {
   const method = argv[0];
+  const command = commandFor(readOnly);
 
   if (!method) {
-    await showToolsList();
+    await showToolsList(command, readOnly);
     return;
   }
 
   if (argv.slice(1).includes('--help')) {
-    await showToolHelp(method);
+    await showToolHelp(method, command);
     return;
   }
 
@@ -116,7 +122,7 @@ module.exports = async function prismCall(argv, { readOnly = false } = {}) {
   let exitCode = 0;
 
   try {
-    const tools = await client.listTools();
+    const tools = await client.listTools({ fresh: readOnly });
     const tool = tools.find((t) => t.name === method);
 
     if (readOnly && rejectUnlessReadOnly(tool, { serviceName: 'prism', method, spinner })) {
@@ -130,7 +136,7 @@ module.exports = async function prismCall(argv, { readOnly = false } = {}) {
     } catch (coercionError) {
       spinner.error({ text: `${method} failed` });
       console.error(pc.red(coercionError.message));
-      console.error(pc.dim(`  Run fdx prism ${method} --help for usage details.`));
+      console.error(pc.dim(`  Run ${command} ${method} --help for usage details.`));
       exitCode = 1;
       return;
     }

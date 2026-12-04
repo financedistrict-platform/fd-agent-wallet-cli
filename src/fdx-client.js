@@ -88,8 +88,8 @@ class FdxClient {
     return this.authClient.logout();
   }
 
-  async listTools() {
-    return this.mcpClient.listTools();
+  async listTools(options) {
+    return this.mcpClient.listTools(options);
   }
 
   async close() {

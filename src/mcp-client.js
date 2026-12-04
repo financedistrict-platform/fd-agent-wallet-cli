@@ -178,8 +178,8 @@ class MCPClient {
     }
   }
 
-  async listTools(retried = false) {
-    const cached = await this.#readToolsCache();
+  async listTools({ fresh = false, retried = false } = {}) {
+    const cached = fresh ? null : await this.#readToolsCache();
     if (cached) {
       logger.debug('mcp: using cached tools list', {
         server: this.mcpServerUrl,
@@ -202,7 +202,7 @@ class MCPClient {
       if (!retried && isAuthError(error)) {
         await this.close();
         await this.authClient.refreshToken();
-        return this.listTools(true);
+        return this.listTools({ fresh, retried: true });
       }
       throw error;
     }

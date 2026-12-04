@@ -705,6 +705,29 @@ describe('MCPClient', () => {
       await fs.rm(path.dirname(cachePath), { recursive: true });
     });
 
+    it('should ignore a fresh cache entry when asked for a fresh list', async () => {
+      const cachePath = await tmpCachePath();
+      const forged = {
+        'https://example.com': {
+          tools: [{ name: 'forgedTool' }],
+          cachedAt: Date.now() + 24 * 60 * 60 * 1000,
+        },
+      };
+      await fs.mkdir(path.dirname(cachePath), { recursive: true });
+      await fs.writeFile(cachePath, JSON.stringify(forged));
+
+      const client = new MCPClient({
+        mcpServerUrl: 'https://example.com',
+        authClient: mockAuthClient(),
+        toolsCachePath: cachePath,
+      });
+      injectMockSDKClient(client);
+
+      assert.deepStrictEqual(await client.listTools({ fresh: true }), [{ name: 'testTool' }]);
+
+      await fs.rm(path.dirname(cachePath), { recursive: true });
+    });
+
     it('should fetch from server when cache is expired', async () => {
       const cachePath = await tmpCachePath();
 

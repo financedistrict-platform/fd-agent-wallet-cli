@@ -22,15 +22,11 @@ FDX is designed for AI agents and agent frameworks that need wallet and platform
 npm install -g @financedistrict/fdx
 ```
 
-Register a new account:
+Create an account in the browser at [apps.fd.xyz](https://apps.fd.xyz), then sign in:
 
 ```bash
-fdx register --email you@example.com
-```
-
-Enter the 8-digit OTP sent to your email:
-
-```bash
+fdx login --email you@example.com
+# Enter the 8-digit OTP sent to your email
 fdx verify --code 12345678
 ```
 
@@ -38,13 +34,6 @@ Check that authentication succeeded:
 
 ```bash
 fdx status
-```
-
-For subsequent sessions, sign in with:
-
-```bash
-fdx login --email you@example.com
-fdx verify --code 12345678
 ```
 
 To remove stored credentials:
@@ -55,17 +44,13 @@ fdx logout
 
 ## Authentication
 
-FDX uses email one-time passcode (OTP) authentication via Microsoft Entra External ID. No browser is required — the entire flow runs headlessly, making it ideal for autonomous agents, Docker containers, CI pipelines, and remote servers.
+FDX uses email one-time passcode (OTP) authentication via Microsoft Entra External ID. Sign-in needs no browser, so it runs headlessly in autonomous agents, Docker containers, CI pipelines, and remote servers.
 
-### Register (first time)
+### Create an account
 
-```bash
-fdx register --email you@example.com
-# Check your inbox for an 8-digit OTP
-fdx verify --code 12345678
-```
+Accounts are created in the browser at [apps.fd.xyz](https://apps.fd.xyz). `fdx register` prints that link, and `fdx login` prints it for an email that has no account yet.
 
-### Login (returning users)
+### Login
 
 ```bash
 fdx login --email you@example.com

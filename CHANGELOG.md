@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Accounts are created in the browser.** `fdx register` no longer creates an account: it
+  prints the web sign-up URL (`https://apps.fd.xyz`). Create the account there, then sign in
+  with `fdx login`. `fdx login` prints the same link for an email with no account. Sign-in is
+  unchanged.
+
+### Removed
+
+- `FdxClient.register()` and `FdxClient.verifyRegistration()`.
+- `MCPAuthClient.startSignUp()`, `challengeSignUp()`, `continueSignUp()` and `completeSignUp()`.
+- The `flow` field of a pending verification.
+
 ### Security
 
 - **Dependencies upgraded past known vulnerabilities.** `axios` is now `^1.22.0` and

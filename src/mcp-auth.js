@@ -10,8 +10,8 @@ const PRODUCTION_ACCOUNT = new URL(PRODUCTION.authority).host;
 /**
  * Entra External ID Native Authentication client.
  *
- * Sign-up: /signup/v1.0/start → /signup/v1.0/challenge → /signup/v1.0/continue → /oauth2/v2.0/token
- * Sign-in: /oauth2/v2.0/initiate → /oauth2/v2.0/challenge → /oauth2/v2.0/token
+ * Sign-in only: /oauth2/v2.0/initiate → /oauth2/v2.0/challenge → /oauth2/v2.0/token.
+ * Accounts are created in the web app.
  */
 
 class AuthClient {
@@ -36,128 +36,6 @@ class AuthClient {
 
   get #entraBaseUrl() {
     return this.entraAuthority;
-  }
-
-  /**
-   * Step 1: Start sign-up — sends OTP to the given email.
-   * Returns { continuationToken }.
-   */
-  async startSignUp(email) {
-    if (!email) throw new Error('email is required');
-    if (!this.clientId) throw new Error('Entra client ID not configured');
-
-    const url = `${this.#entraBaseUrl}/signup/v1.0/start`;
-    const payload = new URLSearchParams({
-      client_id: this.clientId,
-      challenge_type: this.challengeType,
-      username: email,
-    });
-
-    logger.debug('mcp-auth: starting sign-up', { email });
-    const { data } = await this.httpClient.post(url, payload.toString(), {
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    });
-
-    if (data.challenge_type === 'redirect') {
-      throw new Error(
-        'Entra requires browser-based authentication — native auth may not be enabled for this app',
-      );
-    }
-
-    logger.info('mcp-auth: sign-up started', { email });
-    return { continuationToken: data.continuation_token };
-  }
-
-  /**
-   * Step 2: Request OTP challenge for sign-up.
-   * Entra generates and emails the OTP code.
-   * Returns { continuationToken, codeLength, challengeTargetLabel }.
-   */
-  async challengeSignUp(continuationToken) {
-    if (!continuationToken) throw new Error('continuationToken is required');
-
-    const url = `${this.#entraBaseUrl}/signup/v1.0/challenge`;
-    const payload = new URLSearchParams({
-      client_id: this.clientId,
-      challenge_type: this.challengeType,
-      continuation_token: continuationToken,
-    });
-
-    const { data } = await this.httpClient.post(url, payload.toString(), {
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    });
-
-    if (data.challenge_type === 'redirect') {
-      throw new Error('Entra requires browser-based authentication for this step');
-    }
-
-    logger.info('mcp-auth: sign-up OTP sent', {
-      channel: data.challenge_channel,
-      codeLength: data.code_length,
-    });
-
-    return {
-      continuationToken: data.continuation_token,
-      codeLength: data.code_length,
-      challengeTargetLabel: data.challenge_target_label,
-      challengeChannel: data.challenge_channel,
-      interval: data.interval,
-    };
-  }
-
-  /**
-   * Step 3: Submit OTP to continue sign-up.
-   * Returns { continuationToken } for the token exchange step.
-   */
-  async continueSignUp(continuationToken, otpCode) {
-    if (!continuationToken) throw new Error('continuationToken is required');
-    if (!otpCode) throw new Error('otpCode is required');
-
-    const url = `${this.#entraBaseUrl}/signup/v1.0/continue`;
-    const payload = new URLSearchParams({
-      client_id: this.clientId,
-      continuation_token: continuationToken,
-      grant_type: 'oob',
-      oob: otpCode,
-    });
-
-    const { data } = await this.httpClient.post(url, payload.toString(), {
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    });
-
-    if (data.challenge_type === 'redirect') {
-      throw new Error('Entra requires browser-based authentication for this step');
-    }
-
-    logger.info('mcp-auth: sign-up OTP verified');
-    return { continuationToken: data.continuation_token };
-  }
-
-  /**
-   * Step 4: Exchange sign-up continuation token for OAuth tokens.
-   * Persists tokens locally.
-   */
-  async completeSignUp(continuationToken, email) {
-    if (!continuationToken) throw new Error('continuationToken is required');
-    if (!email) throw new Error('email is required');
-
-    const url = `${this.#entraBaseUrl}/oauth2/v2.0/token`;
-    const payload = new URLSearchParams({
-      client_id: this.clientId,
-      continuation_token: continuationToken,
-      grant_type: 'continuation_token',
-      scope: this.scopes,
-      username: email,
-    });
-
-    const { data } = await this.httpClient.post(url, payload.toString(), {
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    });
-
-    await this.#persistTokens(data);
-    await this.#persistMCPAuth({ email });
-    logger.info('mcp-auth: sign-up complete — tokens obtained', { email });
-    return data;
   }
 
   /**
@@ -254,7 +132,7 @@ class AuthClient {
   async getAccessToken() {
     const tokens = await this.#getTokens();
     if (!tokens?.accessToken) {
-      throw new Error('No access token available — run "fdx login" or "fdx register" first');
+      throw new Error('No access token available — run "fdx login" first');
     }
 
     // Refresh proactively if expiring within 30 seconds
@@ -402,7 +280,7 @@ class AuthClient {
     await writeStore(store, this.storePath);
   }
 
-  async savePendingVerification({ continuationToken, email, flow }) {
+  async savePendingVerification({ continuationToken, email }) {
     // Store continuation token in OS credential store (sensitive)
     const account = this.#pendingCredentialAccount();
     const stored = this._credentialStore.setSecret(account, continuationToken);
@@ -411,7 +289,6 @@ class AuthClient {
     store.pendingVerification = {
       account: this.#credentialAccount(),
       email,
-      flow,
       createdAt: Date.now(),
     };
     if (!stored) {
@@ -436,7 +313,7 @@ class AuthClient {
     }
 
     if (!continuationToken) return null;
-    return { continuationToken, email: pending.email, flow: pending.flow };
+    return { continuationToken, email: pending.email };
   }
 
   async clearPendingVerification() {

@@ -37,8 +37,8 @@ program
 
 program
   .command('register')
-  .description('Register a new account (sends email OTP)')
-  .requiredOption('--email <email>', 'Email address for the new account')
+  .description('Create an account (in the browser, then sign in with fdx login)')
+  .option('--email <email>', 'Email address for the new account')
   .action(async (opts) => {
     await require('./commands/register')(opts);
   });
@@ -53,7 +53,7 @@ program
 
 program
   .command('verify')
-  .description('Complete registration or login by submitting the OTP code')
+  .description('Complete login by submitting the OTP code')
   .requiredOption('--code <code>', 'OTP code received via email')
   .action(async (opts) => {
     await require('./commands/verify')({

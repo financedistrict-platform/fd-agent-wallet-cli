@@ -15,30 +15,23 @@ module.exports = async function verify({ code }) {
 
   const pending = await client.getPendingVerification();
   if (!pending) {
-    console.error(
-      pc.red('No pending verification found. Run "fdx register" or "fdx login" first.'),
-    );
+    console.error(pc.red('No pending verification found. Run "fdx login" first.'));
     process.exitCode = 1;
     return;
   }
 
-  const { continuationToken, email, flow } = pending;
+  const { continuationToken, email } = pending;
 
   console.log(pc.bold('FDX - Verify'));
   console.log('');
   console.log(`${pc.dim('Email:')} ${email}`);
-  console.log(`${pc.dim('Flow:')}  ${flow || 'login'}`);
   console.log('');
 
   const spinner = createSpinner('Verifying code...').start();
 
   let tokens;
   try {
-    if (flow === 'register') {
-      tokens = await client.verifyRegistration(continuationToken, code, email);
-    } else {
-      tokens = await client.verifyLogin(continuationToken, code, email);
-    }
+    tokens = await client.verifyLogin(continuationToken, code, email);
   } catch (err) {
     spinner.error({ text: 'Verification failed' });
     printError(err);

@@ -1,5 +1,5 @@
 # Diagram: Auth Flow in FD Agent Wallet CLI
-(Microsoft Entra External ID Native Authentication — no browser, fit for AI agents, containers, CI pipelines.)
+(Microsoft Entra External ID Native Authentication for sign-in — no browser, fit for AI agents, containers, CI pipelines. Accounts are created in the browser.)
 ## ASCII Version
 
 ```
@@ -9,25 +9,25 @@
   USER                    CLI Commands              Core Layer                 External
   ----                    ------------              ----------                 --------
 
+                     +------------------+
+  fdx register       | register.js      |----> prints the web sign-up URL
+  [--email xxx]      +------------------+      (apps.fd.xyz / apps.<env>)
+
                      +------------------+     +----------------+
-  fdx register       | register.js      |---->| FdxClient      |
-  --email xxx        +------------------+     |                |
-                                              |  .register()   |
-                     +------------------+     |  .login()      |     +------------------+
-  fdx login          | login.js         |---->|  .verify*()    |     | MCPAuthClient    |
-  --email xxx        +------------------+     |  .logout()     |---->|                  |
-                                              |  .getToken     |     |  startSignUp()   |
-                     +------------------+     |   State()      |     |  challengeSignUp |
-  fdx verify         | verify.js        |---->|                |     |  continueSignUp()|
-  --code 12345678    +------------------+     +-------+--------+     |  completeSignUp()|
-                                                      |             |                  |
-                     +------------------+             |             |  startSignIn()   |
-  fdx status         | status.js        |-------------+             |  challengeSignIn |
-                     +------------------+             |             |  completeSignIn()|
-                                                      |             |                  |
-                     +------------------+             |             |  refreshToken()  |
-  fdx logout         | logout.js        |-------------+             |  getAccessToken()|
-                     +------------------+                           +--------+---------+
+  fdx login          | login.js         |---->| FdxClient      |     +------------------+
+  --email xxx        +------------------+     |                |     | MCPAuthClient    |
+                                              |  .login()      |---->|                  |
+                     +------------------+     |  .verifyLogin()|     |  startSignIn()   |
+  fdx verify         | verify.js        |---->|  .logout()     |     |  challengeSignIn |
+  --code 12345678    +------------------+     |  .getToken     |     |  completeSignIn()|
+                                              |   State()      |     |                  |
+                     +------------------+     +-------+--------+     |  refreshToken()  |
+  fdx status         | status.js        |-------------+             |  getAccessToken()|
+                     +------------------+             |             +--------+---------+
+                                                      |                      |
+                     +------------------+             |                      |
+  fdx logout         | logout.js        |-------------+                      |
+                     +------------------+                                    |
                                                                              |
                                                                              |  HTTP POST
                                                                              |  (axios)
@@ -37,8 +37,8 @@
                                               | macOS: Keychain  |  | Microsoft Entra  |
                                               | Linux: libsecret |  | External ID      |
                                               | Win:   DPAPI     |  |                  |
-                                              +--------+---------+  | /signup/v1.0/*   |
-                                                       |            | /oauth2/v2.0/*   |
+                                              +--------+---------+  | /oauth2/v2.0/*   |
+                                                       |            |                  |
                                               +--------+---------+  +------------------+
                                               | ~/.fdx/auth.json |
                                               | (metadata +      |
@@ -46,39 +46,25 @@
                                               +------------------+
 ```
 
-## Mermaid: Register Flow
+## Mermaid: Sign-Up
 
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant CLI as register.js
-    participant FDX as FdxClient
-    participant AUTH as MCPAuthClient
+    participant CLI as register.js / login.js
     participant ENTRA as Entra API
-    participant CRED as Credential Store
-    participant FILE as auth.json
+    participant WEB as apps.fd.xyz
 
-    U->>CLI: fdx register --email user@mail.com
-    CLI->>FDX: client.register(email)
+    U->>CLI: fdx register [--email user@mail.com]
+    CLI-->>U: signup_required + sign-up URL
 
-    Note over FDX,ENTRA: Step 1: Start Sign-Up
-    FDX->>AUTH: startSignUp(email)
-    AUTH->>ENTRA: POST /signup/v1.0/start<br/>client_id, challenge_type, username
-    ENTRA-->>AUTH: continuation_token
+    U->>CLI: fdx login --email new@mail.com
+    CLI->>ENTRA: POST /oauth2/v2.0/initiate
+    ENTRA-->>CLI: user_not_found
+    CLI-->>U: signup_required + sign-up URL
 
-    Note over FDX,ENTRA: Step 2: Challenge (Trigger OTP Email)
-    FDX->>AUTH: challengeSignUp(continuation_token)
-    AUTH->>ENTRA: POST /signup/v1.0/challenge<br/>client_id, challenge_type, continuation_token
-    ENTRA-->>AUTH: new continuation_token,<br/>code_length, challenge_target_label
-
-    Note over FDX,FILE: Step 3: Save Pending State
-    FDX->>AUTH: savePendingVerification()
-    AUTH->>CRED: setSecret("mcp.fd.xyz/pending", continuation_token)
-    AUTH->>FILE: write { email, flow: "register", createdAt }
-
-    AUTH-->>FDX: challenge info
-    FDX-->>CLI: challenge info
-    CLI-->>U: "Code sent to u***@mail.com (8 digits)"<br/>"Run: fdx verify --code <OTP>"
+    U->>WEB: sign up
+    U->>CLI: fdx login --email user@mail.com
 ```
 
 ## Mermaid: Login Flow
@@ -109,14 +95,14 @@ sequenceDiagram
     Note over FDX,FILE: Step 3: Save Pending State
     FDX->>AUTH: savePendingVerification()
     AUTH->>CRED: setSecret("mcp.fd.xyz/pending", continuation_token)
-    AUTH->>FILE: write { email, flow: "login", createdAt }
+    AUTH->>FILE: write { email, createdAt }
 
     AUTH-->>FDX: challenge info
     FDX-->>CLI: challenge info
     CLI-->>U: "Code sent to u***@mail.com (8 digits)"<br/>"Run: fdx verify --code <OTP>"
 ```
 
-## Mermaid: Verify Flow (Register Branch)
+## Mermaid: Verify Flow
 
 ```mermaid
 sequenceDiagram
@@ -131,51 +117,8 @@ sequenceDiagram
     U->>CLI: fdx verify --code 12345678
     CLI->>AUTH: getPendingVerification()
     AUTH->>CRED: getSecret("mcp.fd.xyz/pending")
-    CRED-->>AUTH: continuation_token
-    AUTH->>FILE: read { email, flow: "register" }
-    AUTH-->>CLI: { continuationToken, email, flow: "register" }
-
-    Note over FDX,ENTRA: Step 1: Submit OTP
-    CLI->>FDX: verifyRegistration(token, code, email)
-    FDX->>AUTH: continueSignUp(token, "12345678")
-    AUTH->>ENTRA: POST /signup/v1.0/continue<br/>client_id, continuation_token,<br/>grant_type=oob, oob=12345678
-    ENTRA-->>AUTH: new continuation_token
-
-    Note over FDX,ENTRA: Step 2: Exchange for Tokens
-    FDX->>AUTH: completeSignUp(new_token, email)
-    AUTH->>ENTRA: POST /oauth2/v2.0/token<br/>client_id, continuation_token,<br/>grant_type=continuation_token,<br/>scope, username
-    ENTRA-->>AUTH: access_token, refresh_token,<br/>expires_in, token_type
-
-    Note over AUTH,FILE: Step 3: Persist Tokens
-    AUTH->>CRED: setSecret("auth.fd.xyz",<br/>JSON { accessToken, refreshToken })
-    AUTH->>FILE: write { scope, tokenType, expiresAt,<br/>credentialStore: true }
-    AUTH->>FILE: write mcpAuth { email }
-
-    Note over AUTH,CRED: Step 4: Cleanup
-    AUTH->>CRED: deleteSecret("mcp.fd.xyz/pending")
-    AUTH->>FILE: delete pendingVerification
-
-    FDX-->>CLI: token response
-    CLI-->>U: "Authentication successful"<br/>Token Type: Bearer, Expires In: 3600s
-```
-
-## Mermaid: Verify Flow (Login Branch)
-
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant CLI as verify.js
-    participant FDX as FdxClient
-    participant AUTH as MCPAuthClient
-    participant ENTRA as Entra API
-    participant CRED as Credential Store
-    participant FILE as auth.json
-
-    U->>CLI: fdx verify --code 12345678
-    CLI->>AUTH: getPendingVerification()
-    AUTH->>CRED: getSecret("mcp.fd.xyz/pending")
-    AUTH->>FILE: read { email, flow: "login" }
-    AUTH-->>CLI: { continuationToken, email, flow: "login" }
+    AUTH->>FILE: read { email }
+    AUTH-->>CLI: { continuationToken, email }
 
     Note over FDX,ENTRA: Step 1: Submit OTP + Get Tokens (single step)
     CLI->>FDX: verifyLogin(token, code, email)

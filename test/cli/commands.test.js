@@ -45,6 +45,42 @@ function run(...args) {
 }
 
 describe('CLI commands (no auth)', () => {
+  describe('fdx register', () => {
+    const lastJson = (stdout) => JSON.parse(stdout.trim().split('\n').pop());
+
+    it('sends a new account to the web sign-up instead of signing up natively', () => {
+      const { stdout, exitCode } = run('register', '--email', 'new@example.com');
+      assert.strictEqual(exitCode, 0);
+      assert.deepStrictEqual(lastJson(stdout), {
+        status: 'signup_required',
+        email: 'new@example.com',
+        signUpUrl: 'https://apps.fd.xyz',
+      });
+      assert.ok(stdout.includes('fdx login --email new@example.com'));
+    });
+
+    it('uses the sign-up page of a non-production authority, and needs no email', () => {
+      const { stdout, exitCode } = run('register', {
+        FDX_AUTHORITY: 'https://auth.test.1stdigital.tech/t.onmicrosoft.com',
+      });
+      assert.strictEqual(exitCode, 0);
+      assert.deepStrictEqual(lastJson(stdout), {
+        status: 'signup_required',
+        signUpUrl: 'https://apps.test.1stdigital.tech',
+      });
+    });
+
+    it('fails cleanly when the authority has no known web sign-up', () => {
+      const { stdout, stderr, exitCode } = run('register', {
+        FDX_AUTHORITY: 'https://login.test.1stdigital.tech/t.onmicrosoft.com',
+      });
+      assert.strictEqual(exitCode, 1);
+      assert.match(stderr, /No web sign-up known for login\.test\.1stdigital\.tech/);
+      assert.ok(!stderr.includes('    at '), 'should not print a stack trace');
+      assert.ok(!stdout.includes('signup_required'));
+    });
+  });
+
   describe('fdx --version', () => {
     it('should print the package version', () => {
       const { stdout, exitCode } = run('--version');

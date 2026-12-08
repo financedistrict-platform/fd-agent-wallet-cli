@@ -89,11 +89,9 @@ node bin/fdx.js services
 
 ```bash
 node bin/fdx.js register --email you@example.com
-# Check your email for an 8-digit OTP
-node bin/fdx.js verify --code 12345678
 ```
 
-If you get `user_already_exists`, use `login` instead of `register`.
+Prints the web sign-up URL for the configured authority. Create the account there, then log in.
 
 ### Existing Account — Login
 
@@ -190,7 +188,6 @@ Removes tokens from the OS credential store and clears `~/.fdx/auth.json`.
 
 | Error | Cause | Fix |
 |-------|-------|-----|
-| `user_already_exists` | Used `register` for an existing email | Use `login` instead of `register` |
 | `OS credential store is unavailable` | Token stored under a different server key | `logout` then `login` again |
 | `No access token available` | Not logged in | Run `login` + `verify` |
 | `SESSION_EXPIRED` | Refresh token expired | Run `login` + `verify` again |

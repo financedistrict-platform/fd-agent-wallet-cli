@@ -19,7 +19,7 @@ FDX is a three-layer system that gives AI agents secure access to blockchain wal
 │  ┌─────────────────────────────────────┐                           │
 │  │  CLI Commands                       │                           │
 │  │                                     │                           │
-│  │  • fdx register, login, verify      │                           │
+│  │  • fdx login, verify, register      │                           │
 │  │  • fdx status                       │                           │
 │  │  • fdx wallet <method>            │                           │
 │  │  • fdx prism <method>             │                           │
@@ -64,7 +64,7 @@ The npm package includes:
 
 - **CLI Tool** (`bin/fdx.js`): Command-line interface for setup, status checks, and method invocation
 - **SDK** (`src/fdx-client.js`): High-level JavaScript API with typed methods for each MCP tool
-- **OAuth Client** (`src/mcp-auth.js`): Entra External ID Native Authentication — headless email OTP sign-up and sign-in
+- **OAuth Client** (`src/mcp-auth.js`): Entra External ID Native Authentication — headless email OTP sign-in
 - **MCP Client** (`src/mcp-client.js`): JSON-RPC 2.0 protocol handler with SSE response format
 
 ### 2. Finance District MCP Service
@@ -111,14 +111,11 @@ Unlike wallet tools (hardcoded `METHOD_INFO` with 15+ tools), prism tools are fe
 
 ## Authentication Flow
 
-### First-Time Registration (`fdx register`)
+### Sign-Up (`fdx register`)
 
-1. **Start sign-up**: POST email to Entra `/signup/v1.0/start`
-2. **Request OTP challenge**: POST to `/signup/v1.0/challenge` with `challenge_type=oob`
-3. **User enters OTP**: 8-digit code delivered via email
-4. **Submit OTP**: POST to `/signup/v1.0/continue` with the OTP
-5. **Exchange for tokens**: POST to `/oauth2/v2.0/token` with grant_continuation_token
-6. **Store tokens**: Save to OS credential store (fallback: `~/.fdx/auth.json`)
+The CLI doesn't sign up: accounts are created in the web app. `fdx register`, and `fdx login`
+for an email Entra reports as `user_not_found`, print the sign-up URL (`https://apps.fd.xyz`;
+`apps.<env>` for a non-production `auth.<env>` authority).
 
 ### Sign-In (`fdx login`)
 

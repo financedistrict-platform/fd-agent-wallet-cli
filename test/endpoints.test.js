@@ -1,7 +1,12 @@
 const assert = require('node:assert');
 const { describe, it } = require('node:test');
 
-const { PRODUCTION, resolveEndpoints, assertMcpUrlAllowed } = require('../src/endpoints');
+const {
+  PRODUCTION,
+  resolveEndpoints,
+  resolveSignUpUrl,
+  assertMcpUrlAllowed,
+} = require('../src/endpoints');
 
 const DEV_AUTHORITY = 'https://auth.example.1stdigital.tech/tenant.onmicrosoft.com';
 
@@ -158,5 +163,31 @@ describe('endpoints', () => {
         assert.throws(() => assertMcpUrlAllowed(url, DEV_AUTHORITY), /Refusing/);
       });
     }
+  });
+
+  describe('resolveSignUpUrl', () => {
+    it('signs production up at apps.fd.xyz', () => {
+      assert.strictEqual(resolveSignUpUrl({}), 'https://apps.fd.xyz');
+    });
+
+    it('signs a non-production auth.<env> authority up at apps.<env>', () => {
+      assert.strictEqual(
+        resolveSignUpUrl({ FDX_AUTHORITY: DEV_AUTHORITY }),
+        'https://apps.example.1stdigital.tech',
+      );
+    });
+
+    for (const authority of ['https://login.test.1stdigital.tech/t', 'https://1stdigital.tech/t']) {
+      it(`knows no web sign-up for ${authority}`, () => {
+        assert.throws(() => resolveSignUpUrl({ FDX_AUTHORITY: authority }), /No web sign-up known/);
+      });
+    }
+
+    it('refuses an authority that is not a Finance District sign-in host', () => {
+      assert.throws(
+        () => resolveSignUpUrl({ FDX_AUTHORITY: 'https://auth.attacker.example/t' }),
+        /Refusing/,
+      );
+    });
   });
 });

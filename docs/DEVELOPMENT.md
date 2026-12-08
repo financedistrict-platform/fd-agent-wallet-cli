@@ -33,10 +33,12 @@ fdx
 
 Should print usage info with `register`, `login`, `verify`, `status`, `wallet`, and `prism` commands.
 
-## 3. Register and authenticate
+## 3. Sign in
+
+Create the account in the browser first (`fdx register` prints the URL), then:
 
 ```bash
-fdx register --email you@example.com
+fdx login --email you@example.com
 # Check your email for an 8-digit OTP
 fdx verify --code 12345678
 ```

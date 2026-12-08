@@ -22,34 +22,12 @@ class FdxClient {
     });
   }
 
-  async register(email) {
-    const { continuationToken } = await this.authClient.startSignUp(email);
-    const challenge = await this.authClient.challengeSignUp(continuationToken);
-    await this.authClient.savePendingVerification({
-      continuationToken: challenge.continuationToken,
-      email,
-      flow: 'register',
-    });
-    return challenge;
-  }
-
-  async verifyRegistration(continuationToken, otpCode, email) {
-    const { continuationToken: tokenCt } = await this.authClient.continueSignUp(
-      continuationToken,
-      otpCode,
-    );
-    const result = await this.authClient.completeSignUp(tokenCt, email);
-    await this.authClient.clearPendingVerification();
-    return result;
-  }
-
   async login(email) {
     const { continuationToken } = await this.authClient.startSignIn(email);
     const challenge = await this.authClient.challengeSignIn(continuationToken);
     await this.authClient.savePendingVerification({
       continuationToken: challenge.continuationToken,
       email,
-      flow: 'login',
     });
     return challenge;
   }

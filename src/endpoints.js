@@ -4,6 +4,7 @@ const PRODUCTION = Object.freeze({
   authority: 'https://auth.fd.xyz/financedistrict.onmicrosoft.com',
   clientId: '77109def-1265-40e2-93e0-20051cd9a186',
   scopes: 'api://fd-agent-wallet-mcp/mcp:tools openid offline_access',
+  signUpUrl: 'https://apps.fd.xyz',
   services: Object.freeze({
     wallet: Object.freeze(['https://mcp.fd.xyz', 'https://wallet-mcp.fd.xyz']),
     prism: Object.freeze(['https://prism-mcp.fd.xyz']),
@@ -92,9 +93,23 @@ function resolveEndpoints(serviceName, env = process.env) {
   };
 }
 
+// Where accounts are created. A non-production auth.<env> host signs up at apps.<env>.
+function resolveSignUpUrl(env = process.env) {
+  const authority = env.FDX_AUTHORITY || PRODUCTION.authority;
+  if (isProductionAuthority(authority)) return PRODUCTION.signUpUrl;
+  const host = new URL(authority).hostname;
+  if (!host.startsWith('auth.')) {
+    throw new Error(
+      `No web sign-up known for ${host}: a non-production authority must be auth.<env>`,
+    );
+  }
+  return `https://apps.${host.slice('auth.'.length)}`;
+}
+
 module.exports = {
   PRODUCTION,
   resolveEndpoints,
+  resolveSignUpUrl,
   assertAuthorityAllowed,
   assertMcpUrlAllowed,
 };

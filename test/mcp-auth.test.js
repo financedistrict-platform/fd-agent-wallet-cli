@@ -492,165 +492,15 @@ describe('MCPAuthClient - Credential Store Integration', () => {
   });
 });
 
-describe('MCPAuthClient - Sign-up Flow', () => {
+describe('MCPAuthClient - Authority', () => {
   let tmpDir;
 
   beforeEach(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'fdx-signuptest-'));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'fdx-authoritytest-'));
   });
 
   afterEach(async () => {
     await fs.rm(tmpDir, { recursive: true, force: true });
-  });
-
-  it('startSignUp should POST to signup/start and return continuationToken', async () => {
-    const requests = [];
-    const { client } = createClient(
-      tmpDir,
-      mockCredentialStore(),
-      mockHttpClient({
-        post: async (url, body) => {
-          requests.push({ url, body });
-          return { data: { continuation_token: 'ct-signup-1' } };
-        },
-      }),
-    );
-
-    const result = await client.startSignUp('agent@example.com');
-
-    assert.strictEqual(result.continuationToken, 'ct-signup-1');
-    assert.strictEqual(requests.length, 1);
-    assert.ok(requests[0].url.includes('/signup/v1.0/start'));
-    const params = new URLSearchParams(requests[0].body);
-    assert.strictEqual(params.get('username'), 'agent@example.com');
-    assert.strictEqual(params.get('client_id'), TEST_CLIENT_ID);
-  });
-
-  it('startSignUp should throw when email is missing', async () => {
-    const { client } = createClient(tmpDir, mockCredentialStore());
-    await assert.rejects(() => client.startSignUp(), /email is required/);
-  });
-
-  it('startSignUp should throw when clientId is not configured', async () => {
-    const storePath = path.join(tmpDir, 'auth.json');
-    const client = new MCPAuthClient({
-      mcpServerUrl: 'https://mcp.test.example.com',
-      storePath,
-      httpClient: mockHttpClient(),
-      credentialStore: mockCredentialStore(),
-      entraConfig: { authority: TEST_AUTHORITY, scopes: 'openid' },
-    });
-
-    await assert.rejects(() => client.startSignUp('a@b.com'), /client ID not configured/);
-  });
-
-  it('startSignUp should throw when Entra returns redirect challenge', async () => {
-    const { client } = createClient(
-      tmpDir,
-      mockCredentialStore(),
-      mockHttpClient({
-        post: async () => ({ data: { challenge_type: 'redirect' } }),
-      }),
-    );
-
-    await assert.rejects(() => client.startSignUp('a@b.com'), /browser-based/);
-  });
-
-  it('challengeSignUp should return OTP challenge details', async () => {
-    const { client } = createClient(
-      tmpDir,
-      mockCredentialStore(),
-      mockHttpClient({
-        post: async () => ({
-          data: {
-            continuation_token: 'ct-challenge-1',
-            code_length: 8,
-            challenge_target_label: 'ag***@example.com',
-            challenge_channel: 'email',
-            challenge_type: 'oob',
-          },
-        }),
-      }),
-    );
-
-    const result = await client.challengeSignUp('ct-signup-1');
-    assert.strictEqual(result.continuationToken, 'ct-challenge-1');
-    assert.strictEqual(result.codeLength, 8);
-    assert.strictEqual(result.challengeChannel, 'email');
-    assert.strictEqual(result.challengeTargetLabel, 'ag***@example.com');
-  });
-
-  it('challengeSignUp should throw when continuationToken is missing', async () => {
-    const { client } = createClient(tmpDir, mockCredentialStore());
-    await assert.rejects(() => client.challengeSignUp(), /continuationToken is required/);
-  });
-
-  it('continueSignUp should submit OTP and return new continuationToken', async () => {
-    const requests = [];
-    const { client } = createClient(
-      tmpDir,
-      mockCredentialStore(),
-      mockHttpClient({
-        post: async (url, body) => {
-          requests.push({ url, body });
-          return { data: { continuation_token: 'ct-continue-1' } };
-        },
-      }),
-    );
-
-    const result = await client.continueSignUp('ct-challenge-1', '12345678');
-    assert.strictEqual(result.continuationToken, 'ct-continue-1');
-    assert.ok(requests[0].url.includes('/signup/v1.0/continue'));
-    const params = new URLSearchParams(requests[0].body);
-    assert.strictEqual(params.get('oob'), '12345678');
-    assert.strictEqual(params.get('grant_type'), 'oob');
-  });
-
-  it('continueSignUp should throw when otpCode is missing', async () => {
-    const { client } = createClient(tmpDir, mockCredentialStore());
-    await assert.rejects(() => client.continueSignUp('ct', null), /otpCode is required/);
-  });
-
-  it('completeSignUp should exchange token and persist credentials', async () => {
-    const credStore = mockCredentialStore(true);
-    const requests = [];
-    const { client, storePath } = createClient(
-      tmpDir,
-      credStore,
-      mockHttpClient({
-        post: async (url, body) => {
-          requests.push({ url, body });
-          return {
-            data: {
-              access_token: 'signup-at',
-              refresh_token: 'signup-rt',
-              token_type: 'Bearer',
-              expires_in: 3600,
-              scope: 'openid offline_access',
-            },
-          };
-        },
-      }),
-    );
-
-    await client.completeSignUp('ct-continue-1', 'agent@example.com');
-
-    assert.ok(requests[0].url.includes('/oauth2/v2.0/token'));
-    const params = new URLSearchParams(requests[0].body);
-    assert.strictEqual(params.get('grant_type'), 'continuation_token');
-    assert.strictEqual(params.get('username'), 'agent@example.com');
-
-    const secret = JSON.parse(credStore._secrets['testtenant.1stdigital.tech']);
-    assert.strictEqual(secret.accessToken, 'signup-at');
-
-    const file = JSON.parse(await fs.readFile(storePath, 'utf8'));
-    assert.strictEqual(file.mcpAuth.email, 'agent@example.com');
-    assert.strictEqual(file.tokens.credentialStore, true);
-  });
-
-  it('completeSignUp should throw when email is missing', async () => {
-    const { client } = createClient(tmpDir, mockCredentialStore());
-    await assert.rejects(() => client.completeSignUp('ct'), /email is required/);
   });
 
   it('should use custom authority URL when configured', async () => {
@@ -672,7 +522,7 @@ describe('MCPAuthClient - Sign-up Flow', () => {
       },
     });
 
-    await client.startSignUp('a@b.com');
+    await client.startSignIn('a@b.com');
     assert.ok(
       requests[0].url.startsWith('https://auth.custom.1stdigital.tech/mytenant.onmicrosoft.com/'),
       'should use custom authority, got: ' + requests[0].url,
@@ -894,7 +744,7 @@ describe('MCPAuthClient - logout()', () => {
       storePath,
       JSON.stringify({
         tokens: { accessToken: 'at' },
-        pendingVerification: { email: 'a@b.com', flow: 'register', credentialStore: true },
+        pendingVerification: { email: 'a@b.com', credentialStore: true },
       }),
     );
 
@@ -924,7 +774,6 @@ describe('MCPAuthClient - Pending Verification', () => {
       await client.savePendingVerification({
         continuationToken: 'ct-other',
         email: 'user@example.com',
-        flow: 'login',
       });
 
       const other = new MCPAuthClient({
@@ -944,13 +793,11 @@ describe('MCPAuthClient - Pending Verification', () => {
     await client.savePendingVerification({
       continuationToken: 'ct-pending-123',
       email: 'user@example.com',
-      flow: 'register',
     });
 
     assert.strictEqual(credStore.getSecret('testtenant.1stdigital.tech/pending'), 'ct-pending-123');
     const file = JSON.parse(await fs.readFile(storePath, 'utf8'));
     assert.strictEqual(file.pendingVerification.email, 'user@example.com');
-    assert.strictEqual(file.pendingVerification.flow, 'register');
     assert.strictEqual(file.pendingVerification.credentialStore, true);
     assert.strictEqual(file.pendingVerification.continuationToken, undefined);
   });
@@ -962,7 +809,6 @@ describe('MCPAuthClient - Pending Verification', () => {
     await client.savePendingVerification({
       continuationToken: 'ct-fallback',
       email: 'user@example.com',
-      flow: 'login',
     });
 
     const file = JSON.parse(await fs.readFile(storePath, 'utf8'));
@@ -981,7 +827,6 @@ describe('MCPAuthClient - Pending Verification', () => {
         pendingVerification: {
           account: 'testtenant.1stdigital.tech',
           email: 'user@example.com',
-          flow: 'register',
           credentialStore: true,
         },
       }),
@@ -990,7 +835,6 @@ describe('MCPAuthClient - Pending Verification', () => {
     const pending = await client.getPendingVerification();
     assert.strictEqual(pending.continuationToken, 'ct-stored');
     assert.strictEqual(pending.email, 'user@example.com');
-    assert.strictEqual(pending.flow, 'register');
   });
 
   it('should retrieve pending verification from state file fallback', async () => {
@@ -1003,7 +847,6 @@ describe('MCPAuthClient - Pending Verification', () => {
         pendingVerification: {
           account: 'testtenant.1stdigital.tech',
           email: 'user@example.com',
-          flow: 'login',
           continuationToken: 'ct-file',
         },
       }),
@@ -1012,7 +855,6 @@ describe('MCPAuthClient - Pending Verification', () => {
     const pending = await client.getPendingVerification();
     assert.strictEqual(pending.continuationToken, 'ct-file');
     assert.strictEqual(pending.email, 'user@example.com');
-    assert.strictEqual(pending.flow, 'login');
   });
 
   it('should return null when no pending verification exists', async () => {
@@ -1033,7 +875,6 @@ describe('MCPAuthClient - Pending Verification', () => {
         pendingVerification: {
           account: 'testtenant.1stdigital.tech',
           email: 'user@example.com',
-          flow: 'register',
           credentialStore: true,
         },
       }),
@@ -1054,7 +895,6 @@ describe('MCPAuthClient - Pending Verification', () => {
         pendingVerification: {
           account: 'testtenant.1stdigital.tech',
           email: 'user@example.com',
-          flow: 'register',
           credentialStore: true,
         },
       }),

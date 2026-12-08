@@ -22,7 +22,9 @@ module.exports = async function status() {
     console.log(pc.yellow('Status: not authenticated'));
     console.log(`  ${pc.dim('MCP service:')}  ${mcpService}`);
     console.log(`  ${pc.dim('Store path:')} ${storePath}`);
-    console.log(`  Run ${pc.cyan('"fdx register"')} or ${pc.cyan('"fdx login"')} to authenticate.`);
+    console.log(
+      `  Run ${pc.cyan('"fdx login"')} to authenticate (no account yet: ${pc.cyan('"fdx register"')}).`,
+    );
     process.exitCode = 1;
     return;
   }
